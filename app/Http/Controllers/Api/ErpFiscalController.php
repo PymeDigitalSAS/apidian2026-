@@ -1,6 +1,7 @@
 <?php
 namespace App\Http\Controllers\Api;
 
+use App\Helpers\SqlDialect;
 use App\Http\Controllers\Controller;
 use App\Support\DianListado;
 use Illuminate\Http\Request;
@@ -155,14 +156,58 @@ class ErpFiscalController extends Controller
         $controller = app(StateController::class);
         $respuesta = $datos['tipo'] === 'zip' ? $controller->zip($validado, $identificador) : $controller->document($validado, $identificador);
         if ($respuesta instanceof \Illuminate\Http\JsonResponse) { $respuesta = $respuesta->getData(true); }
-        abort_unless(is_array($respuesta), 502, 'Respuesta de consulta no reconocida.');
+        $aprobado = $this->documentoAprobado($op);
+        if (!is_array($respuesta)) {
+            abort_unless($aprobado, 502, 'Respuesta de consulta no reconocida.');
+            $respuesta = [];
+        }
         // No reemplaza la respuesta original; cada consulta permanece auditable.
         if ($this->estadoDian($resultado) !== 'validado') {
             DB::table('erp_consultas_fiscales')->insert(['operacion_id' => $op->id, 'respuesta' => json_encode($respuesta, JSON_THROW_ON_ERROR), 'creado_en' => now()]);
         }
         $actual = $this->resultadoActual($op);
+        $estadoConsulta = DianListado::estado($respuesta);
+        if ($aprobado && DianListado::estado($actual) !== 'validado') {
+            $soap = json_decode((string) ($aprobado->response_dian ?? ''), true);
+            if (is_array($soap) && isset($soap['Envelope'])) {
+                $candidato = $actual;
+                $candidato['ResponseDian'] = $soap;
+                if (DianListado::estado($candidato) === 'validado') {
+                    $actual = $candidato;
+                }
+            }
+            if (!empty($aprobado->cufe)) {
+                $actual['cufe'] = (string) $aprobado->cufe;
+            }
+        }
+        if ($aprobado || $estadoConsulta === 'validado' || DianListado::estado($actual) === 'validado') {
+            $actual['estado_fiscal'] = 'validado';
+        }
         DianListado::sincronizarOperacion($op, $actual);
         return response()->json(['resultado' => $this->adjuntarPdf($request, $actual)]);
+    }
+
+    /** Fila del listado de APIDIAN ya marcada como válida para ese prefijo y número. */
+    private function documentoAprobado(object $op): ?object
+    {
+        $prefijo = trim((string) ($op->prefijo ?? ''));
+        $numero = (int) ($op->numero ?? 0);
+        if ($prefijo === '' || $numero < 1) {
+            return null;
+        }
+        $nit = DB::table('companies')->where('id', $op->empresa_id)->value('identification_number');
+        if (!$nit) {
+            return null;
+        }
+
+        return DB::table('documents')
+            ->where('identification_number', $nit)
+            ->whereRaw('TRIM(prefix) = ?', [$prefijo])
+            ->whereRaw(SqlDialect::castInt('number') . ' = ?', [$numero])
+            ->where('state_document_id', 1)
+            ->whereNull('deleted_at')
+            ->orderByDesc('id')
+            ->first(['id', 'cufe', 'response_dian']);
     }
 
     private function adjuntarPdf(Request $request, array $resultado): array

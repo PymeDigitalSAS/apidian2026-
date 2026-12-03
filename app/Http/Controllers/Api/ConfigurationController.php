@@ -252,6 +252,15 @@ class ConfigurationController extends Controller
                 $tax_id = ($request->type_regime_id == 2) ? 15 : 1;
             }
             if($operacion == "CREATE"){
+                if (User::where('email', '=', $request->email)->exists()) {
+                    DB::rollBack();
+
+                    return response()->json([
+                        'message' => 'Error de registro: el correo electrónico '.$request->email.' ya se encuentra registrado en otra empresa. Usa un correo electrónico diferente.',
+                        'success' => false,
+                    ], 422);
+                }
+
                 $user = User::create([
                     'name' => $request->business_name,
                     'email' => $request->email,
@@ -458,6 +467,10 @@ class ConfigurationController extends Controller
             ];
         } catch (Exception $e) {
             DB::rollBack();
+            \Illuminate\Support\Facades\Log::error('ConfigurationController@store: '.$e->getMessage(), [
+                'nit' => $nit,
+                'email' => $request->email,
+            ]);
 
             return response([
                 'message' => 'Internal Server Error',

@@ -1408,13 +1408,22 @@
                     }
                 } catch (error) {
                     if (error.response && error.response.status === 422) {
-                        this.errors = error.response.data.errors;
-                        let allErrors = Object.values(this.errors).flat().join('\n');
-                        this.$message.error(allErrors);
+                        if (error.response.data && error.response.data.errors) {
+                            this.errors = error.response.data.errors;
+                            let allErrors = Object.values(this.errors).flat().join('\n');
+                            this.$message.error(allErrors);
+                        } else if (error.response.data && error.response.data.message) {
+                            this.$message.error(error.response.data.message);
+                        } else {
+                            this.$message.error("Datos inválidos al guardar la empresa.");
+                        }
                     } else if (error.response && error.response.data && error.response.data.error) {
                         this.$message.error(error.response.data.error);
                     } else if (error.response && error.response.data && error.response.data.message) {
-                        this.$message.error(error.response.data.message);
+                        const msg = error.response.data.message === 'Internal Server Error' && error.response.data.payload
+                            ? error.response.data.payload
+                            : error.response.data.message;
+                        this.$message.error(msg);
                     } else {
                         this.$message.error("Error inesperado al guardar la empresa.");
                     }

@@ -106,12 +106,6 @@ class Handler extends ExceptionHandler
                 }
             }
             $message = 'Error interno del servidor';
-            if ($exception instanceof \Symfony\Component\HttpKernel\Exception\HttpExceptionInterface) {
-                $propio = trim($exception->getMessage());
-                if ($propio !== '') {
-                    $message = $propio;
-                }
-            }
         }
 
         // Sanitizar mensaje de error

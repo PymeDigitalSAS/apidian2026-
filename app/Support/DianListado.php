@@ -68,7 +68,7 @@ final class DianListado
         if ($descripcion === '') {
             $descripcion = self::texto($nodo['StatusMessage'] ?? '');
         }
-        if ($codigo === '00' && in_array($valido, [true, 'true', 'True', 1, '1'], true)) {
+        if (in_array($codigo, ['00', '0'], true) && in_array($valido, [true, 'true', 'True', 1, '1'], true)) {
             return 'validado';
         }
         if ($codigo === '2' && preg_match('/aceptado/iu', $descripcion)) {
