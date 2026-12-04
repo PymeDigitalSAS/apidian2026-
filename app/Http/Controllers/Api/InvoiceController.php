@@ -130,13 +130,10 @@ class InvoiceController extends Controller
         }
 
         // Payment form
-        if(isset($request->payment_form['payment_form_id']))
-            $paymentFormAll = [(array) $request->payment_form];
-        else
-            $paymentFormAll = $request->payment_form;
+        $paymentFormAll = $this->normalizarFormasPago($request->payment_form);
 
         $paymentForm = collect();
-        foreach ($paymentFormAll ?? [$this->paymentFormDefault] as $paymentF) {
+        foreach ($paymentFormAll as $paymentF) {
             $payment = PaymentForm::findOrFail($paymentF['payment_form_id']);
             $payment['payment_method_code'] = PaymentMethod::findOrFail($paymentF['payment_method_id'])->code;
             $payment['nameMethod'] = PaymentMethod::findOrFail($paymentF['payment_method_id'])->name;
@@ -407,13 +404,10 @@ class InvoiceController extends Controller
         }
 
         // Payment form
-        if(isset($request->payment_form['payment_form_id']))
-            $paymentFormAll = [(array) $request->payment_form];
-        else
-            $paymentFormAll = $request->payment_form;
+        $paymentFormAll = $this->normalizarFormasPago($request->payment_form);
 
         $paymentForm = collect();
-        foreach ($paymentFormAll ?? [$this->paymentFormDefault] as $paymentF) {
+        foreach ($paymentFormAll as $paymentF) {
             $payment = PaymentForm::findOrFail($paymentF['payment_form_id']);
             $payment['payment_method_code'] = PaymentMethod::findOrFail($paymentF['payment_method_id'])->code;
             $payment['nameMethod'] = PaymentMethod::findOrFail($paymentF['payment_method_id'])->name;
@@ -922,13 +916,10 @@ class InvoiceController extends Controller
         }
 
         // Payment form
-        if(isset($request->payment_form['payment_form_id']))
-            $paymentFormAll = [(array) $request->payment_form];
-        else
-            $paymentFormAll = $request->payment_form;
+        $paymentFormAll = $this->normalizarFormasPago($request->payment_form);
 
         $paymentForm = collect();
-        foreach ($paymentFormAll ?? [$this->paymentFormDefault] as $paymentF) {
+        foreach ($paymentFormAll as $paymentF) {
             $payment = PaymentForm::findOrFail($paymentF['payment_form_id']);
             $payment['payment_method_code'] = PaymentMethod::findOrFail($paymentF['payment_method_id'])->code;
             $payment['nameMethod'] = PaymentMethod::findOrFail($paymentF['payment_method_id'])->name;
@@ -1158,5 +1149,35 @@ class InvoiceController extends Controller
         return [
             'success' => true
         ];
+    }
+
+    /**
+     * Normaliza payment_form para aceptar objeto único, lista de formas de pago o null
+     * sin fallar cuando payment_form_id venga ausente o vacío.
+     */
+    private function normalizarFormasPago($rawPaymentForm): array
+    {
+        if (empty($rawPaymentForm) || !is_array($rawPaymentForm)) {
+            return [$this->paymentFormDefault];
+        }
+
+        if (!array_is_list($rawPaymentForm)) {
+            $limpio = array_filter($rawPaymentForm, static function ($v) {
+                return $v !== null && $v !== '';
+            });
+            return [array_merge($this->paymentFormDefault, $limpio)];
+        }
+
+        $lista = [];
+        foreach ($rawPaymentForm as $item) {
+            if (is_array($item)) {
+                $limpio = array_filter($item, static function ($v) {
+                    return $v !== null && $v !== '';
+                });
+                $lista[] = array_merge($this->paymentFormDefault, $limpio);
+            }
+        }
+
+        return $lista ?: [$this->paymentFormDefault];
     }
 }

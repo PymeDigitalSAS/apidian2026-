@@ -92,7 +92,14 @@ class ErpFiscalController extends Controller
         $entrada['carga'] = $carga;
         $huella = hash('sha256', $this->canonizar($entrada));
         $existente = $this->consultaPropia($request)->where('clave_idempotencia', $clave)->first();
-        if ($existente) { abort_unless(hash_equals($existente->huella, $huella), 409, 'Clave utilizada con otra carga.'); return $this->respuestaOperacion($existente); }
+        $reintentarExistente = false;
+        if ($existente) {
+            abort_unless(hash_equals($existente->huella, $huella), 409, 'Clave utilizada con otra carga.');
+            if (!$this->falloAntesDeDian($existente)) {
+                return $this->respuestaOperacion($existente);
+            }
+            $reintentarExistente = true;
+        }
         [$idTipo, $claseRequest, $claseController] = self::TIPOS[$entrada['tipo']];
         abort_unless((int) ($carga['type_document_id'] ?? 0) === $idTipo, 422, 'Tipo documental inconsistente.');
         $hab = $request->header('X-ERP-Ambiente') === 'habilitacion';
@@ -100,15 +107,25 @@ class ErpFiscalController extends Controller
         abort_if(!$hab && !empty($entrada['conjunto_pruebas']), 422, 'Producción no admite conjunto de pruebas.');
         // FormRequest ejecuta las mismas reglas de la versión local de APIDIAN.
         $validado = $this->peticionValidada($claseRequest, $request, $carga);
-        $id = (string) Str::uuid();
+        $id = $reintentarExistente ? (string) $existente->id : (string) Str::uuid();
         try {
-            $nueva = DB::transaction(function () use ($request, $id, $clave, $huella, $entrada, $carga) {
+            $nueva = DB::transaction(function () use ($request, $id, $clave, $huella, $entrada, $carga, $reintentarExistente) {
                 // Serializa reservas de una empresa; no mantiene el bloqueo durante SOAP.
                 DB::table('companies')->where('id', $request->user()->company->id)->lockForUpdate()->first();
                 $mismaClave = $this->consultaPropia($request)->where('clave_idempotencia', $clave)->first();
-                if ($mismaClave) { abort_unless(hash_equals($mismaClave->huella, $huella), 409, 'Clave utilizada con otra carga.'); return false; }
+                if ($mismaClave) {
+                    abort_unless(hash_equals($mismaClave->huella, $huella), 409, 'Clave utilizada con otra carga.');
+                    if (!$reintentarExistente || !$this->falloAntesDeDian($mismaClave)) {
+                        return false;
+                    }
+                    DB::table('erp_operaciones_fiscales')->where('id', $mismaClave->id)->update(['estado' => 'procesando', 'actualizado_en' => now()]);
+                    return true;
+                }
                 $anterior = $this->consultaPropia($request)->where('tipo_documento', $entrada['tipo'])->where('prefijo', $carga['prefix'])->where('numero', $carga['number'])->orderByDesc('revision')->first();
-                if ($anterior) { abort_unless($this->estadoDian($this->resultadoActual($anterior)) === 'rechazado', 409, 'El número está reservado; sólo un rechazo definitivo admite otra revisión.'); }
+                if ($anterior) {
+                    $puedeReemitir = $this->estadoDian($this->resultadoActual($anterior)) === 'rechazado' || $this->falloAntesDeDian($anterior);
+                    abort_unless($puedeReemitir, 409, 'El número está reservado; sólo un rechazo definitivo admite otra revisión.');
+                }
                 DB::table('erp_operaciones_fiscales')->insert(['id' => $id, 'empresa_id' => $request->user()->company->id, 'ambiente' => $request->header('X-ERP-Ambiente'), 'clave_idempotencia' => $clave, 'huella' => $huella, 'tipo_documento' => $entrada['tipo'], 'prefijo' => $carga['prefix'], 'numero' => $carga['number'], 'revision' => $anterior ? $anterior->revision + 1 : 1, 'estado' => 'procesando', 'carga' => $this->canonizar($entrada), 'creado_en' => now(), 'actualizado_en' => now()]);
                 return true;
             });
@@ -200,6 +217,39 @@ class ErpFiscalController extends Controller
         }
         DianListado::sincronizarOperacion($op, $actual);
         return response()->json(['resultado' => $this->adjuntarPdf($request, $actual)]);
+    }
+
+    /**
+     * Determina si una operación en `resultado_desconocido` falló localmente antes de guardar
+     * en `documents` o invocar SOAP (por ejemplo un TypeError en validación/preparación).
+     * Si ya existe cualquier registro en `documents` alrededor o después de `creado_en`,
+     * pudo llegar a la DIAN y NO se permite reenviar automáticamente.
+     */
+    private function falloAntesDeDian(object $op): bool
+    {
+        if (($op->estado ?? '') !== 'resultado_desconocido' || !empty($op->respuesta)) {
+            return false;
+        }
+        if (DB::table('erp_consultas_fiscales')->where('operacion_id', $op->id)->exists()) {
+            return false;
+        }
+        $prefijo = trim((string) ($op->prefijo ?? ''));
+        $numero = (int) ($op->numero ?? 0);
+        if ($prefijo === '' || $numero < 1 || empty($op->creado_en)) {
+            return false;
+        }
+        $nit = DB::table('companies')->where('id', $op->empresa_id)->value('identification_number');
+        if (!$nit) {
+            return false;
+        }
+        $desde = \Carbon\Carbon::parse($op->creado_en)->subSeconds(5);
+
+        return !DB::table('documents')
+            ->where('identification_number', $nit)
+            ->whereRaw('TRIM(prefix) = ?', [$prefijo])
+            ->whereRaw(SqlDialect::castInt('number') . ' = ?', [$numero])
+            ->where('created_at', '>=', $desde)
+            ->exists();
     }
 
     /** Última fila del listado de APIDIAN para ese prefijo y número (válida o pendiente). */
