@@ -895,8 +895,11 @@ $(document).ready(function() {
                 resultados = resultados.concat(r.resultados || []);
                 procesarLote(i + 1);
             }).fail(function(xhr) {
+                var detalle = (xhr.responseJSON && xhr.responseJSON.message)
+                    ? xhr.responseJSON.message
+                    : 'Error de comunicación con el servidor (' + xhr.status + ').';
                 lotes[i].forEach(function(id) {
-                    resultados.push({ id: id, estado: 'error', mensaje: 'Error de comunicación con el servidor (' + xhr.status + ').' });
+                    resultados.push({ id: id, estado: 'error', mensaje: detalle });
                 });
                 procesarLote(i + 1);
             });
