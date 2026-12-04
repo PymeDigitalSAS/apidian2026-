@@ -100,16 +100,18 @@
                 </button>
             </div>
             <div class="modal-body">
-                <div class="alert alert-danger mb-0">
-                    Esto cambiará el estado a <strong>Válido</strong> de <strong><span id="bulkStateCount">0</span> documento(s)</strong> en este listado del API. Es importante que se haya verificado el <strong>CUFE</strong> en la DIAN como ACEPTADO antes de continuar.
+                <div class="alert alert-danger mb-2" id="bulkStateWarning">
+                    Se consultará cada CUFE en la DIAN. Solo se marcarán como <strong>válidos</strong> los documentos que la DIAN confirme como aceptados (<strong><span id="bulkStateCount">0</span> seleccionado(s)</strong>). Los demás quedarán pendientes con su motivo.
                 </div>
+                <div id="bulkStateProgress" class="text-muted small mb-2"></div>
+                <div id="bulkStateResult"></div>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" data-dismiss="modal">Cerrar</button>
                 <form action="{{ route('document.change-state-bulk') }}" method="POST" id="bulkChangeStateForm">
                     @csrf
                     <div id="bulkDocumentIdsContainer"></div>
-                    <button type="submit" class="btn btn-success">Confirmar cambio masivo</button>
+                    <button type="submit" class="btn btn-success" id="bulkStateSubmit">Consultar DIAN y cambiar</button>
                 </form>
             </div>
         </div>

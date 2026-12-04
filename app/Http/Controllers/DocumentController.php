@@ -65,18 +65,88 @@ class DocumentController extends Controller
         return redirect()->back();
     }
 
+    /**
+     * Consulta cada documento en la DIAN y solo marca como válidos los que la DIAN
+     * confirme (IsValid = true). Procesa un lote pequeño por petición.
+     */
     public function changeStateBulk(Request $request)
     {
         $validated = $request->validate([
-            'document_ids' => 'required|array|min:1',
+            'document_ids' => 'required|array|min:1|max:10',
             'document_ids.*' => 'integer',
         ]);
 
-        $updated = Document::whereIn('id', $validated['document_ids'])
-            ->where('state_document_id', 0)
-            ->update(['state_document_id' => 1]);
+        $company = auth()->user()->company;
+        $documentos = Document::where('identification_number', $company->identification_number)
+            ->whereIn('id', $validated['document_ids'])
+            ->get()
+            ->keyBy('id');
 
-        return redirect()->back()->with('success', "Se cambió el estado a válido de {$updated} documento(s).");
+        $resultados = [];
+        foreach ($validated['document_ids'] as $id) {
+            $doc = $documentos->get((int) $id);
+
+            if (!$doc) {
+                $resultados[] = ['id' => (int) $id, 'estado' => 'no_encontrado', 'mensaje' => 'Documento no encontrado en esta empresa.'];
+                continue;
+            }
+            if ((int) $doc->state_document_id === 1) {
+                $resultados[] = ['id' => $doc->id, 'estado' => 'ya_valido', 'mensaje' => 'Ya estaba marcado como válido.'];
+                continue;
+            }
+            if (empty($doc->cufe)) {
+                $resultados[] = ['id' => $doc->id, 'estado' => 'sin_cufe', 'mensaje' => 'No tiene CUFE; no se puede consultar en la DIAN.'];
+                continue;
+            }
+
+            try {
+                $dian = $this->consultarEstadoDian($company, $doc->cufe);
+            } catch (\Throwable $e) {
+                $resultados[] = ['id' => $doc->id, 'estado' => 'error', 'mensaje' => 'No se pudo consultar la DIAN: '.$e->getMessage()];
+                continue;
+            }
+
+            if ($dian['estado'] === 'validado') {
+                $doc->state_document_id = 1;
+                $doc->save();
+            }
+            $resultados[] = ['id' => $doc->id, 'estado' => $dian['estado'], 'mensaje' => $dian['mensaje']];
+        }
+
+        return response()->json(['resultados' => $resultados]);
+    }
+
+    /**
+     * Consulta GetStatus en la DIAN para un CUFE.
+     * Devuelve estado: validado | no_aceptado | error (en error no se cambia nada).
+     */
+    private function consultarEstadoDian($company, string $cufe): array
+    {
+        $certificado = $company->certificate;
+        $software = $company->software;
+        if (!$certificado || !$software) {
+            return ['estado' => 'error', 'mensaje' => 'La empresa no tiene certificado o software configurado.'];
+        }
+
+        StorageService::ensureDirectory("public/{$company->identification_number}");
+        $reqPath = StorageService::tempPath("public/{$company->identification_number}/ReqStatus-{$cufe}.xml");
+        $rptaPath = StorageService::tempPath("public/{$company->identification_number}/RptaStatus-{$cufe}.xml");
+
+        $getStatus = new \ubl21dian\Templates\SOAP\GetStatus($certificado->path, $certificado->password, $software->url);
+        $getStatus->trackId = $cufe;
+        $respuesta = $getStatus->signToSend($reqPath)->getResponseToObject($rptaPath);
+
+        if (isset($respuesta->html)) {
+            return ['estado' => 'error', 'mensaje' => 'La DIAN no está disponible en este momento; reintente.'];
+        }
+
+        $resultado = $respuesta->Envelope->Body->GetStatusResponse->GetStatusResult;
+        if ((string) $resultado->IsValid === 'true') {
+            return ['estado' => 'validado', 'mensaje' => 'Aceptado por la DIAN.'];
+        }
+
+        $motivo = (string) ($resultado->StatusDescription ?? $resultado->StatusMessage ?? 'Sin aceptación en la DIAN.');
+        return ['estado' => 'no_aceptado', 'mensaje' => $motivo];
     }
 
 }

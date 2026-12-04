@@ -846,6 +846,66 @@ $(document).ready(function() {
         updateBulkStateToolbar($(this).closest('.card'));
     });
 
+    $(document).off('submit', '#bulkChangeStateForm');
+    $(document).on('submit', '#bulkChangeStateForm', function(e) {
+        e.preventDefault();
+        var $form = $(this);
+        var $submit = $('#bulkStateSubmit');
+        var $progreso = $('#bulkStateProgress');
+        var $resultado = $('#bulkStateResult');
+        var url = $form.attr('action');
+        var token = $form.find('input[name="_token"]').val();
+        var ids = $form.find('input[name="document_ids[]"]').map(function() { return $(this).val(); }).get();
+        var lotes = [];
+        for (var i = 0; i < ids.length; i += 10) { lotes.push(ids.slice(i, i + 10)); }
+
+        var resultados = [];
+        $submit.prop('disabled', true);
+        $resultado.empty();
+
+        function mostrarResumen() {
+            var conteo = { validado: 0, ya_valido: 0, no_aceptado: 0, error: 0, otros: 0 };
+            resultados.forEach(function(r) {
+                if (conteo.hasOwnProperty(r.estado)) { conteo[r.estado]++; } else { conteo.otros++; }
+            });
+            var pendientes = resultados.filter(function(r) { return r.estado !== 'validado' && r.estado !== 'ya_valido'; });
+            var html = '<div class="alert alert-info mb-2">Validados por la DIAN: <strong>' + conteo.validado + '</strong> · Ya válidos: <strong>' + conteo.ya_valido + '</strong> · No aceptados: <strong>' + conteo.no_aceptado + '</strong> · Errores: <strong>' + (conteo.error + conteo.otros) + '</strong></div>';
+            if (pendientes.length) {
+                html += '<div class="table-responsive" style="max-height:260px;overflow:auto"><table class="table table-sm mb-0"><thead><tr><th>ID</th><th>Estado</th><th>Motivo</th></tr></thead><tbody>';
+                pendientes.forEach(function(r) {
+                    html += '<tr><td>' + r.id + '</td><td>' + $('<span>').text(r.estado).html() + '</td><td>' + $('<span>').text(r.mensaje || '').html() + '</td></tr>';
+                });
+                html += '</tbody></table></div>';
+            }
+            html += '<button type="button" class="btn btn-primary btn-sm mt-2" onclick="location.reload()">Recargar listado</button>';
+            $progreso.text('Proceso terminado.');
+            $resultado.html(html);
+            $submit.hide();
+        }
+
+        function procesarLote(i) {
+            if (i >= lotes.length) { mostrarResumen(); return; }
+            $progreso.text('Consultando la DIAN: ' + Math.min((i + 1) * 10, ids.length) + ' de ' + ids.length + '...');
+            $.ajax({
+                url: url,
+                method: 'POST',
+                dataType: 'json',
+                data: { _token: token, document_ids: lotes[i] }
+            }).done(function(r) {
+                resultados = resultados.concat(r.resultados || []);
+                procesarLote(i + 1);
+            }).fail(function(xhr) {
+                lotes[i].forEach(function(id) {
+                    resultados.push({ id: id, estado: 'error', mensaje: 'Error de comunicación con el servidor (' + xhr.status + ').' });
+                });
+                procesarLote(i + 1);
+            });
+        }
+
+        if (!lotes.length) { return; }
+        procesarLote(0);
+    });
+
     $(document).off('click', '.btn-bulk-change-state');
     $(document).on('click', '.btn-bulk-change-state', function() {
         var $card = $(this).closest('.card');
@@ -858,6 +918,9 @@ $(document).ready(function() {
             $container.append($('<input>', { type: 'hidden', name: 'document_ids[]', value: id }));
         });
         $('#bulkStateCount').text(ids.length);
+        $('#bulkStateResult').empty();
+        $('#bulkStateProgress').text('');
+        $('#bulkStateSubmit').show().prop('disabled', false);
         $('#changeStateBulkModal').modal('show');
     });
 
