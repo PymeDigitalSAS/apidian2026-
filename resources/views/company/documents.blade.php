@@ -857,7 +857,7 @@ $(document).ready(function() {
         var token = $form.find('input[name="_token"]').val();
         var ids = $form.find('input[name="document_ids[]"]').map(function() { return $(this).val(); }).get();
         var lotes = [];
-        for (var i = 0; i < ids.length; i += 10) { lotes.push(ids.slice(i, i + 10)); }
+        for (var i = 0; i < ids.length; i += 5) { lotes.push(ids.slice(i, i + 5)); }
 
         var resultados = [];
         $submit.prop('disabled', true);
@@ -885,7 +885,7 @@ $(document).ready(function() {
 
         function procesarLote(i) {
             if (i >= lotes.length) { mostrarResumen(); return; }
-            $progreso.text('Consultando la DIAN: ' + Math.min((i + 1) * 10, ids.length) + ' de ' + ids.length + '...');
+            $progreso.text('Consultando la DIAN: ' + Math.min((i + 1) * 5, ids.length) + ' de ' + ids.length + '...');
             $.ajax({
                 url: url,
                 method: 'POST',

@@ -71,19 +71,32 @@ class DocumentController extends Controller
      */
     public function changeStateBulk(Request $request)
     {
+        // La DIAN tarda varios segundos por documento: evitar el corte por max_execution_time.
+        set_time_limit(0);
+
         $validated = $request->validate([
-            'document_ids' => 'required|array|min:1|max:10',
+            'document_ids' => 'required|array|min:1|max:5',
             'document_ids.*' => 'integer',
         ]);
 
+        try {
+            return $this->procesarCambioEstadoMasivo($validated['document_ids']);
+        } catch (\Throwable $e) {
+            \Log::error('Cambio de estado masivo falló', ['mensaje' => $e->getMessage(), 'archivo' => $e->getFile().':'.$e->getLine()]);
+            return response()->json(['message' => 'Error interno: '.$e->getMessage(), 'resultados' => []], 500);
+        }
+    }
+
+    private function procesarCambioEstadoMasivo(array $ids)
+    {
         $company = auth()->user()->company;
         $documentos = Document::where('identification_number', $company->identification_number)
-            ->whereIn('id', $validated['document_ids'])
+            ->whereIn('id', $ids)
             ->get()
             ->keyBy('id');
 
         $resultados = [];
-        foreach ($validated['document_ids'] as $id) {
+        foreach ($ids as $id) {
             $doc = $documentos->get((int) $id);
 
             if (!$doc) {
