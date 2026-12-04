@@ -89,6 +89,33 @@
     </div>
 </div>
 
+<!-- Modal Cambio de Estado Masivo -->
+<div class="modal fade" id="changeStateBulkModal" tabindex="-1" role="dialog" aria-labelledby="bulkStateModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="bulkStateModalLabel">Cambio de Estado Masivo</h5>
+                <button type="button" class="close" data-bs-dismiss="modal" data-dismiss="modal" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div class="alert alert-danger mb-0">
+                    Esto cambiará el estado a <strong>Válido</strong> de <strong><span id="bulkStateCount">0</span> documento(s)</strong> en este listado del API. Es importante que se haya verificado el <strong>CUFE</strong> en la DIAN como ACEPTADO antes de continuar.
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" data-dismiss="modal">Cerrar</button>
+                <form action="{{ route('document.change-state-bulk') }}" method="POST" id="bulkChangeStateForm">
+                    @csrf
+                    <div id="bulkDocumentIdsContainer"></div>
+                    <button type="submit" class="btn btn-success">Confirmar cambio masivo</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
 <!-- Modal Excel a JSON -->
 <div class="modal fade" id="excelModal" tabindex="-1" role="dialog" aria-labelledby="excelModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-lg" role="document">

@@ -1136,14 +1136,21 @@ class InvoiceController extends Controller
         }
     }
 
-    public function changestateDocument($type, $number)
+    public function changestateDocument($type, $number, $prefix = null)
     {
         // User
         $user = auth()->user();
 
         // User company
         $company = $user->company;
-        $invoice = Document::where('identification_number', $company->identification_number)->where('type_document_id', $type)->where('state_document_id', 0)->where('number', $number)->latest('id')->first();
+        $query = Document::where('identification_number', $company->identification_number)
+            ->where('type_document_id', $type)
+            ->where('state_document_id', 0)
+            ->where('number', $number);
+        if ($prefix !== null && trim((string) $prefix) !== '') {
+            $query->where('prefix', trim((string) $prefix));
+        }
+        $invoice = $query->latest('id')->first();
         if($invoice){
             $invoice->state_document_id = 1;
             $invoice->save();

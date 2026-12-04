@@ -222,7 +222,7 @@ Route::middleware(['auth:api', 'storage.context'])->group(function () {
             Route::post('/{testSetId}', 'Api\InvoiceController@testSetStore');
             Route::post('/', 'Api\InvoiceController@store');
             Route::get('/current_number/{type}/{prefix?}/{ignore_state_document_id?}', 'Api\InvoiceController@currentNumber');
-            Route::get('/state_document/{type}/{number}', 'Api\InvoiceController@changestateDocument');
+            Route::get('/state_document/{type}/{number}/{prefix?}', 'Api\InvoiceController@changestateDocument');
         });
 
         // Document lookup (conciliacion): todas las filas por tipo + prefijo + numero

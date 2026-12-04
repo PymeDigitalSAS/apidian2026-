@@ -161,6 +161,7 @@ Route::group(['middleware' => ['auth', 'company.web.access']], function() {
     Route::get('documents/downloadxml/{xml}', 'DocumentController@downloadxml');
     Route::get('documents/downloadpdf/{pdf}', 'DocumentController@downloadpdf');
     Route::post('document/change-state', 'DocumentController@changeState')->name('document.change-state');
+    Route::post('document/change-state-bulk', 'DocumentController@changeStateBulk')->name('document.change-state-bulk');
 
     // documentacion
     Route::get('documentation', '\L5Swagger\Http\Controllers\SwaggerController@api')->name('documentation');

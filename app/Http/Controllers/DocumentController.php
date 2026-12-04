@@ -65,4 +65,18 @@ class DocumentController extends Controller
         return redirect()->back();
     }
 
+    public function changeStateBulk(Request $request)
+    {
+        $validated = $request->validate([
+            'document_ids' => 'required|array|min:1',
+            'document_ids.*' => 'integer',
+        ]);
+
+        $updated = Document::whereIn('id', $validated['document_ids'])
+            ->where('state_document_id', 0)
+            ->update(['state_document_id' => 1]);
+
+        return redirect()->back()->with('success', "Se cambió el estado a válido de {$updated} documento(s).");
+    }
+
 }

@@ -108,11 +108,29 @@
     </div>
 </div>
 @else
+@php
+    $hasPendingState = $documents->contains(function ($doc) {
+        return !$doc->state_document_id;
+    });
+@endphp
 <div class="card">
+    @if($hasPendingState)
+        <div class="card-body py-2 d-flex flex-wrap align-items-center justify-content-between border-bottom">
+            <span class="text-muted small">Seleccione los documentos pendientes para marcarlos como válidos en bloque.</span>
+            <button type="button" class="btn btn-primary btn-sm btn-bulk-change-state" disabled>
+                Cambiar estado seleccionados (<span class="bulk-selected-count">0</span>)
+            </button>
+        </div>
+    @endif
     <div class="table-responsive">
         <table class="table table-sm table-striped table-hover">
             <thead class="thead-light">
                 <tr>
+                    @if($hasPendingState)
+                        <th class="text-center" style="width: 36px;">
+                            <input type="checkbox" class="doc-select-all-pending" title="Seleccionar todos los pendientes de esta página">
+                        </th>
+                    @endif
                     <th>#</th>
                     <th>DIAN</th>
                     <th>Descargas</th>
@@ -132,6 +150,13 @@
             <tbody>
                 @foreach ($documents as $row)
                     <tr class="table-light">
+                        @if($hasPendingState)
+                            <td class="text-center">
+                                @if(!$row->state_document_id)
+                                    <input type="checkbox" class="doc-state-checkbox" value="{{ $row->id }}">
+                                @endif
+                            </td>
+                        @endif
                         <td>{{ $loop->iteration }}</td>
                         <td>
                             @if($row->response_dian)
@@ -796,6 +821,44 @@ $(document).ready(function() {
         var id = $(this).data('id');
         $('#verificarInput').val(id);
         $('#changeStateModal').modal('show');
+    });
+
+    function updateBulkStateToolbar($card) {
+        var $checks = $card.find('.doc-state-checkbox');
+        var $checked = $checks.filter(':checked');
+        var count = $checked.length;
+        $card.find('.bulk-selected-count').text(count);
+        $card.find('.btn-bulk-change-state').prop('disabled', count === 0);
+        var allChecked = $checks.length > 0 && count === $checks.length;
+        $card.find('.doc-select-all-pending').prop('checked', allChecked);
+    }
+
+    $(document).off('change', '.doc-select-all-pending');
+    $(document).on('change', '.doc-select-all-pending', function() {
+        var $card = $(this).closest('.card');
+        var checked = $(this).is(':checked');
+        $card.find('.doc-state-checkbox').prop('checked', checked);
+        updateBulkStateToolbar($card);
+    });
+
+    $(document).off('change', '.doc-state-checkbox');
+    $(document).on('change', '.doc-state-checkbox', function() {
+        updateBulkStateToolbar($(this).closest('.card'));
+    });
+
+    $(document).off('click', '.btn-bulk-change-state');
+    $(document).on('click', '.btn-bulk-change-state', function() {
+        var $card = $(this).closest('.card');
+        var ids = $card.find('.doc-state-checkbox:checked').map(function() {
+            return $(this).val();
+        }).get();
+        if (!ids.length) { return; }
+        var $container = $('#bulkDocumentIdsContainer').empty();
+        ids.forEach(function(id) {
+            $container.append($('<input>', { type: 'hidden', name: 'document_ids[]', value: id }));
+        });
+        $('#bulkStateCount').text(ids.length);
+        $('#changeStateBulkModal').modal('show');
     });
 
     function closeEmailErrorModal() {

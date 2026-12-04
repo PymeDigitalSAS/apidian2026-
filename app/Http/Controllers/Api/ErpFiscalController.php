@@ -151,6 +151,14 @@ class ErpFiscalController extends Controller
             }
         };
         $buscar($resultado);
+        $registrado = $this->documentoRegistrado($op);
+        if ($registrado && !empty($registrado->cufe)) {
+            $permitidos[] = (string) $registrado->cufe;
+        }
+        $permitidos = array_values(array_unique($permitidos));
+        if ($identificador === '' && !empty($permitidos)) {
+            $identificador = $permitidos[0];
+        }
         abort_unless($identificador && in_array($identificador, $permitidos, true), 409, 'No existe identificador verificable para consultar; requiere conciliación operativa.');
         $validado = $this->peticionValidada(\App\Http\Requests\Api\StatusRequest::class, $request, ['sendmail' => false, 'sendmailtome' => false]);
         $controller = app(StateController::class);
@@ -182,9 +190,38 @@ class ErpFiscalController extends Controller
         }
         if ($aprobado || $estadoConsulta === 'validado' || DianListado::estado($actual) === 'validado') {
             $actual['estado_fiscal'] = 'validado';
+            if ($op->estado !== 'finalizada') {
+                DB::table('erp_operaciones_fiscales')->where('id', $op->id)->update([
+                    'estado' => 'finalizada',
+                    'codigo_http' => 200,
+                    'actualizado_en' => now(),
+                ]);
+            }
         }
         DianListado::sincronizarOperacion($op, $actual);
         return response()->json(['resultado' => $this->adjuntarPdf($request, $actual)]);
+    }
+
+    /** Última fila del listado de APIDIAN para ese prefijo y número (válida o pendiente). */
+    private function documentoRegistrado(object $op): ?object
+    {
+        $prefijo = trim((string) ($op->prefijo ?? ''));
+        $numero = (int) ($op->numero ?? 0);
+        if ($prefijo === '' || $numero < 1) {
+            return null;
+        }
+        $nit = DB::table('companies')->where('id', $op->empresa_id)->value('identification_number');
+        if (!$nit) {
+            return null;
+        }
+
+        return DB::table('documents')
+            ->where('identification_number', $nit)
+            ->whereRaw('TRIM(prefix) = ?', [$prefijo])
+            ->whereRaw(SqlDialect::castInt('number') . ' = ?', [$numero])
+            ->whereNull('deleted_at')
+            ->orderByDesc('id')
+            ->first(['id', 'cufe', 'state_document_id', 'response_dian']);
     }
 
     /** Fila del listado de APIDIAN ya marcada como válida para ese prefijo y número. */
