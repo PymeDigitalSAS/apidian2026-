@@ -1115,13 +1115,32 @@ class ConfigurationController extends Controller
     /**
     * Destroy Company used by FACTURADOR PRO
     */
-    public function destroyCompany($nit, $email)
+    public function destroyCompany(Request $request, $nit, $email)
     {
-        $id_user = User::select('id')->where('email', $email)->first();
+        // Esta ruta antes no pedía autenticación: cualquiera con NIT y correo podía
+        // borrar la empresa y todos sus documentos. Ahora exige el api_token del
+        // dueño de la empresa (Bearer), igual que el resto de la API.
+        $token = $request->bearerToken();
+        $owner = $token ? User::where('email', $email)->where('api_token', $token)->first() : null;
+
+        if (!$owner) {
+            return response()->json(['message' => 'Unauthenticated.'], 401);
+        }
+
+        $company = Company::where('identification_number', $nit)
+            ->where('user_id', $owner->id)
+            ->first();
+
+        if (!$company) {
+            return response()->json(['message' => 'La empresa no pertenece a este usuario.'], 403);
+        }
+
         Company::where('identification_number', $nit)->delete();
         Document::where('identification_number', $nit)->delete();
-        Log::where('user_id', $id_user->id)->delete();
+        Log::where('user_id', $owner->id)->delete();
         User::where('email', $email)->delete();
+
+        return response()->json(['message' => 'Empresa eliminada con éxito.', 'success' => true]);
     }
 
     /**
