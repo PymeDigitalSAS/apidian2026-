@@ -70,7 +70,7 @@
                                 <div class="col-md-6">
                                     <div class="mb-3">
                                         <label for="software_id" class="form-label">
-                                            <strong>ID Software <span class="text-danger">*</span></strong>
+                                            <strong>Identificación <span class="text-danger">*</span></strong>
                                         </label>
                                         <input type="text"
                                                class="form-control"
@@ -79,13 +79,13 @@
                                                value="{{ $company->software->identifier_eqdocs ?? '' }}"
                                                required
                                                placeholder="Ej: 12345678-1234-1234-1234-123456789012">
-                                        <small class="form-text text-muted">ID único del software proporcionado por la DIAN</small>
+                                        <small class="form-text text-muted">En la DIAN aparece como Identificación (SoftwareID). No es el TestSetId.</small>
                                     </div>
                                 </div>
                                 <div class="col-md-6">
                                     <div class="mb-3">
                                         <label for="software_pin" class="form-label">
-                                            <strong>PIN Software <span class="text-danger">*</span></strong>
+                                            <strong>PIN <span class="text-danger">*</span></strong>
                                         </label>
                                         <input type="text"
                                                class="form-control"
@@ -94,7 +94,7 @@
                                                value="{{ $environmentStatus['has_software'] ? $environmentStatus['software_info']['pin'] : '' }}"
                                                required
                                                placeholder="Ej: 12345">
-                                        <small class="form-text text-muted">PIN del software proporcionado por la DIAN</small>
+                                        <small class="form-text text-muted">PIN del software en el portal DIAN (columna Pin).</small>
                                     </div>
                                 </div>
                             </div>
@@ -215,8 +215,9 @@
                         <form id="productionForm" method="POST" action="#" autocomplete="off">
                             @csrf
                             <div class="form-group">
-                                <label for="test_set_id">Set de Pruebas DIAN</label>
+                                <label for="test_set_id">TestSetId</label>
                                 <input type="text" class="form-control" id="test_set_id" name="test_set_id" required placeholder="Ingrese el TestSetId entregado por la DIAN">
+                                <small class="form-text text-muted">No confundir con Identificación (SoftwareID).</small>
                             </div>
                             <button type="submit" class="btn btn-primary mt-2" id="btnIniciar">Iniciar Paso a Producción</button>
                         </form>

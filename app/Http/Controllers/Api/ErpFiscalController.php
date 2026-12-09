@@ -47,10 +47,18 @@ class ErpFiscalController extends Controller
         return DB::table('erp_operaciones_fiscales')->where('empresa_id', $request->user()->company->id)->where('ambiente', $request->header('X-ERP-Ambiente'));
     }
 
-    private function respuestaOperacion($op)
+    private function respuestaOperacion($op, ?Request $request = null)
     {
         $resultado = $this->resultadoActual($op);
         DianListado::sincronizarOperacion($op, $resultado);
+        if ($request) {
+            try {
+                $resultado = $this->adjuntarPdf($request, $resultado, $op);
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
+
         return response()->json(['operacion_id' => $op->id, 'estado' => $op->estado, 'resultado' => $resultado], $op->estado === 'finalizada' ? 200 : 202);
     }
 
@@ -70,7 +78,7 @@ class ErpFiscalController extends Controller
         abort_unless(preg_match('/^[A-Za-z0-9-]{16,100}$/D', $clave), 422, 'Clave inválida.');
         $op = $this->consultaPropia($request)->where('clave_idempotencia', $clave)->first();
         abort_unless($op, 404, 'Operación no registrada.');
-        return $this->respuestaOperacion($op);
+        return $this->respuestaOperacion($op, $request);
     }
 
     /** Valida antes de reservar; el marcador procesando se confirma antes de cualquier SOAP. */
@@ -96,7 +104,7 @@ class ErpFiscalController extends Controller
         if ($existente) {
             abort_unless(hash_equals($existente->huella, $huella), 409, 'Clave utilizada con otra carga.');
             if (!$this->falloAntesDeDian($existente)) {
-                return $this->respuestaOperacion($existente);
+                return $this->respuestaOperacion($existente, $request);
             }
             $reintentarExistente = true;
         }
@@ -129,12 +137,12 @@ class ErpFiscalController extends Controller
                 DB::table('erp_operaciones_fiscales')->insert(['id' => $id, 'empresa_id' => $request->user()->company->id, 'ambiente' => $request->header('X-ERP-Ambiente'), 'clave_idempotencia' => $clave, 'huella' => $huella, 'tipo_documento' => $entrada['tipo'], 'prefijo' => $carga['prefix'], 'numero' => $carga['number'], 'revision' => $anterior ? $anterior->revision + 1 : 1, 'estado' => 'procesando', 'carga' => $this->canonizar($entrada), 'creado_en' => now(), 'actualizado_en' => now()]);
                 return true;
             });
-            if (!$nueva) { return $this->respuestaOperacion($this->consultaPropia($request)->where('clave_idempotencia', $clave)->first()); }
+            if (!$nueva) { return $this->respuestaOperacion($this->consultaPropia($request)->where('clave_idempotencia', $clave)->first(), $request); }
         } catch (QueryException $e) {
             if (!in_array((string) $e->getCode(), ['23000', '23505'], true)) { throw $e; }
             $existente = $this->consultaPropia($request)->where('clave_idempotencia', $clave)->first();
             abort_unless($existente && hash_equals($existente->huella, $huella), 409, 'Identidad fiscal o clave ya reservada.');
-            return $this->respuestaOperacion($existente);
+            return $this->respuestaOperacion($existente, $request);
         }
         try {
             $controller = app($claseController);
@@ -148,7 +156,7 @@ class ErpFiscalController extends Controller
             DB::table('erp_operaciones_fiscales')->where('id', $id)->update(['estado' => 'resultado_desconocido', 'actualizado_en' => now()]);
             report($e);
         }
-        return $this->respuestaOperacion($this->consultaPropia($request)->where('id', $id)->first());
+        return $this->respuestaOperacion($this->consultaPropia($request)->where('id', $id)->first(), $request);
     }
 
     /** Sólo consulta identificadores ya asociados a una operación de la empresa autenticada. */
@@ -216,7 +224,7 @@ class ErpFiscalController extends Controller
             }
         }
         DianListado::sincronizarOperacion($op, $actual);
-        return response()->json(['resultado' => $this->adjuntarPdf($request, $actual)]);
+        return response()->json(['resultado' => $this->adjuntarPdf($request, $actual, $op)]);
     }
 
     /**
@@ -297,14 +305,63 @@ class ErpFiscalController extends Controller
             ->first(['id', 'cufe', 'response_dian']);
     }
 
-    private function adjuntarPdf(Request $request, array $resultado): array
+    /**
+     * Adjunta el PDF electrónico en base64.
+     * 1) urlinvoicepdf del resultado de emisión
+     * 2) columna documents.pdf del listado (por CUFE o prefijo+número)
+     */
+    private function adjuntarPdf(Request $request, array $resultado, $op = null): array
     {
+        if (!empty($resultado['pdf_base64']) && is_string($resultado['pdf_base64'])) {
+            return $resultado;
+        }
+        $nit = (string) $request->user()->company->identification_number;
+        $candidatos = [];
         $nombre = $resultado['urlinvoicepdf'] ?? '';
         if (is_string($nombre) && preg_match('/^[A-Za-z0-9_-]+\.pdf$/D', $nombre)) {
-            $contenido = \App\Services\StorageService::getAuto('public/' . $request->user()->company->identification_number . '/' . $nombre);
-            if (is_string($contenido) && strlen($contenido) <= 8 * 1024 * 1024 && str_starts_with($contenido, '%PDF-')) { $resultado['pdf_base64'] = base64_encode($contenido); }
+            $candidatos[] = $nombre;
         }
+        $desdeListado = $this->nombrePdfListado($nit, $resultado, $op);
+        if ($desdeListado !== '') {
+            $candidatos[] = $desdeListado;
+        }
+        foreach (array_values(array_unique($candidatos)) as $archivo) {
+            $contenido = \App\Services\StorageService::getAuto('public/' . $nit . '/' . $archivo);
+            if (is_string($contenido) && strlen($contenido) <= 8 * 1024 * 1024 && str_starts_with($contenido, '%PDF-')) {
+                $resultado['pdf_base64'] = base64_encode($contenido);
+                $resultado['urlinvoicepdf'] = $resultado['urlinvoicepdf'] ?? $archivo;
+
+                return $resultado;
+            }
+        }
+
         return $resultado;
+    }
+
+    /** @param object|null $op */
+    private function nombrePdfListado(string $nit, array $resultado, $op = null): string
+    {
+        $query = DB::table('documents')
+            ->where('identification_number', $nit)
+            ->whereNull('deleted_at')
+            ->whereNotNull('pdf')
+            ->where('pdf', '<>', '');
+        $cufe = trim((string) ($resultado['cufe'] ?? ($resultado['cude'] ?? ($resultado['cufecude'] ?? ''))));
+        if ($cufe === '' && is_array($resultado['ResponseDian'] ?? null)) {
+            $nodo = DianListado::nodo($resultado);
+            $cufe = $nodo ? DianListado::texto($nodo['XmlDocumentKey'] ?? '') : '';
+        }
+        if (preg_match('/^[a-fA-F0-9]{32,128}$/D', $cufe)) {
+            $query->where('cufe', $cufe);
+        } elseif ($op && trim((string) ($op->prefijo ?? '')) !== '' && (int) ($op->numero ?? 0) > 0) {
+            $query->whereRaw('TRIM(prefix) = ?', [trim((string) $op->prefijo)])
+                ->whereRaw(SqlDialect::castInt('number') . ' = ?', [(int) $op->numero]);
+        } else {
+            return '';
+        }
+        $pdf = $query->orderByDesc('id')->value('pdf');
+
+        return is_string($pdf) && preg_match('/^[A-Za-z0-9_-]+\.pdf$/D', $pdf) ? $pdf : '';
     }
 
     public function estadoEntrega(Request $request, string $id)

@@ -401,7 +401,7 @@
                             <div class="row">
                                 <div class="col-md-8">
                                     <div class="form-group" :class="{'has-danger': errors.id}">
-                                        <label class="control-label">Identificador del Software (ID)</label>
+                                        <label class="control-label">Identificación</label>
                                         <el-input v-model="software.id"></el-input>
                                         <small class="form-control-feedback" v-if="errors.id" v-text="errors.id[0]"></small>
                                     </div>
@@ -417,9 +417,9 @@
                                 <div class="col-md-12 mt-3">
                                     <div class="alert alert-info" style="margin-bottom: 10px;">
                                         <i class="el-icon-info"></i>
-                                        El <b>ID</b> y el <b>PIN</b> del software se crean y consultan en el portal de la DIAN:
+                                        La <b>Identificación</b> (SoftwareID) y el <b>PIN</b> se crean y consultan en el portal de la DIAN:
                                         <b>Habilitaci&oacute;n &rarr; Configuraci&oacute;n &rarr; Configurar modos de operaci&oacute;n</b>
-                                        (tome las columnas <b>Id</b> y <b>Pin</b> de la fila con modo <b>Software propio</b>).
+                                        (tome las columnas <b>Identificación</b>/<b>Id</b> y <b>Pin</b> de la fila con modo <b>Software propio</b>). No es el TestSetId.
                                         <a href="#" @click.prevent="showSoftwareHelp = true" style="white-space: nowrap;">
                                             <i class="el-icon-picture"></i> <b>Vista Previa</b>
                                         </a>
