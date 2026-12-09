@@ -106,7 +106,7 @@
     function setStepStatus(step, status, message = '') {
         const el = document.querySelector('#' + step + ' .status');
         if (status === 'loading') {
-            el.innerHTML = '<span class="text-info"><i class="fa fa-spinner fa-spin"></i> Procesando...</span>';
+            el.innerHTML = '<span class="text-info"><i class="fa fa-spinner fa-spin"></i> ' + (message || 'Procesando...') + '</span>';
         } else if (status === 'success') {
             el.innerHTML = '<span class="text-success"><i class="fa fa-check-circle"></i> ' + message + '</span>';
         } else if (status === 'error') {
@@ -153,54 +153,73 @@
                             return;
                         }
                         setStepStatus('step1', 'success', 'Factura enviada correctamente');
-                        // Paso 2: Consultar ZipKey
-                        setStepStatus('step2', 'loading');
-                        fetch(url, {
-                                method: 'POST',
-                                headers: {
-                                    'X-CSRF-TOKEN': token,
-                                    'X-Requested-With': 'XMLHttpRequest',
-                                    'Content-Type': 'application/json'
-                                },
-                                body: JSON.stringify({
-                                    test_set_id: testSetId,
-                                    step: 2,
-                                    zipkey: data.zipkey
-                                })
-                            })
-                            .then(res2 => res2.json())
-                            .then(data2 => {
-                                if (data2.error) {
-                                    setStepStatus('step2', 'error', data2.error);
-                                    document.getElementById('finalMessage').innerHTML = '<div class="alert alert-danger">' + data2.error + '</div>';
-                                    return;
-                                }
-                                setStepStatus('step2', 'success', 'ZipKey consultado correctamente');
-                                // Paso 3: Cambiar ambiente
-                                setStepStatus('step3', 'loading');
-                                fetch(url, {
-                                        method: 'POST',
-                                        headers: {
-                                            'X-CSRF-TOKEN': token,
-                                            'X-Requested-With': 'XMLHttpRequest',
-                                            'Content-Type': 'application/json'
-                                        },
-                                        body: JSON.stringify({
-                                            test_set_id: testSetId,
-                                            step: 3
-                                        })
+                        const zipkey = data.zipkey;
+                        const maxIntentos = 12;
+                        const esperaMs = 15000;
+                        let intento = 0;
+
+                        function cambiarAmbiente() {
+                            setStepStatus('step3', 'loading');
+                            return fetch(url, {
+                                    method: 'POST',
+                                    headers: {
+                                        'X-CSRF-TOKEN': token,
+                                        'X-Requested-With': 'XMLHttpRequest',
+                                        'Content-Type': 'application/json'
+                                    },
+                                    body: JSON.stringify({
+                                        test_set_id: testSetId,
+                                        step: 3
                                     })
-                                    .then(res3 => res3.json())
-                                    .then(data3 => {
-                                        if (data3.error) {
-                                            setStepStatus('step3', 'error', data3.error);
-                                            document.getElementById('finalMessage').innerHTML = '<div class="alert alert-danger">' + data3.error + '</div>';
-                                            return;
-                                        }
-                                        setStepStatus('step3', 'success', 'Ambiente cambiado a producción correctamente');
-                                        document.getElementById('finalMessage').innerHTML = '<div class="alert alert-success">¡Proceso completado correctamente!</div>';
-                                    });
-                            });
+                                })
+                                .then(res3 => res3.json())
+                                .then(data3 => {
+                                    if (data3.error) {
+                                        setStepStatus('step3', 'error', data3.error);
+                                        document.getElementById('finalMessage').innerHTML = '<div class="alert alert-danger">' + data3.error + '</div>';
+                                        return;
+                                    }
+                                    setStepStatus('step3', 'success', 'Ambiente cambiado a producción correctamente');
+                                    document.getElementById('finalMessage').innerHTML = '<div class="alert alert-success">¡Proceso completado correctamente!</div>';
+                                });
+                        }
+
+                        function consultarZipKey() {
+                            intento += 1;
+                            setStepStatus('step2', 'loading', intento > 1
+                                ? 'La DIAN sigue validando… intento ' + intento + '/' + maxIntentos
+                                : 'Procesando...');
+                            return fetch(url, {
+                                    method: 'POST',
+                                    headers: {
+                                        'X-CSRF-TOKEN': token,
+                                        'X-Requested-With': 'XMLHttpRequest',
+                                        'Content-Type': 'application/json'
+                                    },
+                                    body: JSON.stringify({
+                                        test_set_id: testSetId,
+                                        step: 2,
+                                        zipkey: zipkey
+                                    })
+                                })
+                                .then(res2 => res2.json())
+                                .then(data2 => {
+                                    const enValidacion = data2.error && /proceso de validaci[oó]n/i.test(data2.error);
+                                    if (enValidacion && intento < maxIntentos) {
+                                        setStepStatus('step2', 'loading', 'Documento en validación DIAN. Reintentando en 15 s…');
+                                        return new Promise(resolve => setTimeout(resolve, esperaMs)).then(consultarZipKey);
+                                    }
+                                    if (data2.error) {
+                                        setStepStatus('step2', 'error', data2.error);
+                                        document.getElementById('finalMessage').innerHTML = '<div class="alert alert-danger">' + data2.error + '</div>';
+                                        return;
+                                    }
+                                    setStepStatus('step2', 'success', 'ZipKey consultado correctamente');
+                                    return cambiarAmbiente();
+                                });
+                        }
+
+                        consultarZipKey();
                     })
                     .catch(err => {
                         setStepStatus('step1', 'error', 'Error inesperado');
