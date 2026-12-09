@@ -12,9 +12,9 @@
         <form id="productionForm" method="POST" action="#" autocomplete="off">
             @csrf
             <div class="form-group">
-                <label for="test_set_id">TestSetId</label>
-                <input type="text" class="form-control" id="test_set_id" name="test_set_id" required placeholder="Ingrese el TestSetId entregado por la DIAN">
-                <small class="form-text text-muted">No confundir con Identificación (SoftwareID).</small>
+                <label for="test_set_id"><strong>TestSetId</strong></label>
+                <input type="text" class="form-control" id="test_set_id" name="test_set_id" required placeholder="TestSetId del portal DIAN">
+                <small class="form-text text-muted">Nombre DIAN: TestSetId. No es la Identificación.</small>
             </div>
             <button type="submit" class="btn btn-success mt-3" id="btnIniciar">Iniciar Paso a Producción</button>
         </form>
@@ -255,7 +255,7 @@
                                 <th>Rango</th>
                                 <th>Inicio Vigencia</th>
                                 <th>Fin Vigencia</th>
-                                <th>Clave Técnica</th>
+                                <th>Clave técnica</th>
                                 <th>Acciones</th>
                             </tr>
                         </thead>

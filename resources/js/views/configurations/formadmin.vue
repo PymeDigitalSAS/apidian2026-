@@ -408,7 +408,7 @@
                                 </div>
                                 <div class="col-md-4">
                                     <div class="form-group" :class="{'has-danger': errors.pin}">
-                                        <label class="control-label">PIN</label>
+                                        <label class="control-label">Pin</label>
                                         <el-input v-model="software.pin"></el-input>
                                         <small class="form-control-feedback" v-if="errors.pin" v-text="errors.pin[0]"></small>
                                     </div>
@@ -417,15 +417,15 @@
                                 <div class="col-md-12 mt-3">
                                     <div class="alert alert-info" style="margin-bottom: 10px;">
                                         <i class="el-icon-info"></i>
-                                        La <b>Identificación</b> (SoftwareID) y el <b>PIN</b> se crean y consultan en el portal de la DIAN:
-                                        <b>Habilitaci&oacute;n &rarr; Configuraci&oacute;n &rarr; Configurar modos de operaci&oacute;n</b>
-                                        (tome las columnas <b>Identificación</b>/<b>Id</b> y <b>Pin</b> de la fila con modo <b>Software propio</b>). No es el TestSetId.
+                                        Use los nombres exactos de la DIAN: <b>Identificación</b> y <b>Pin</b>
+                                        (portal: Habilitaci&oacute;n &rarr; Configuraci&oacute;n &rarr; Configurar modos de operaci&oacute;n, modo <b>Software propio</b>).
+                                        El <b>TestSetId</b> es otro campo distinto; no lo pegue aquí.
                                         <a href="#" @click.prevent="showSoftwareHelp = true" style="white-space: nowrap;">
                                             <i class="el-icon-picture"></i> <b>Vista Previa</b>
                                         </a>
                                     </div>
                                     <el-dialog
-                                        title="Cómo crear el software y obtener el ID y PIN (portal DIAN)"
+                                        title="Cómo obtener Identificación y Pin (portal DIAN)"
                                         :visible.sync="showSoftwareHelp"
                                         width="85%"
                                         append-to-body>
@@ -510,7 +510,7 @@
 
                                 <div class="col-md-12">
                                     <div class="form-group" :class="{'has-danger': errors.technical_key}">
-                                        <label class="control-label">Clave Técnica</label>
+                                        <label class="control-label">Clave técnica</label>
                                         <el-input v-model="resolution.technical_key"></el-input>
                                         <small class="form-control-feedback" v-if="errors.technical_key" v-text="errors.technical_key[0]"></small>
                                     </div>
@@ -1562,9 +1562,9 @@
                     this.software[pinKey] && String(this.software[pinKey]).trim() !== ''
                 );
                 if (!hasAtLeastOne) {
-                    this.$set(this.errors, 'id', ['Debe configurar al menos un software con su PIN.']);
-                    this.$set(this.errors, 'pin', ['Debe configurar al menos un software con su PIN.']);
-                    this.$message.warning('Debe configurar al menos un software con su PIN.');
+                    this.$set(this.errors, 'id', ['Debe configurar al menos un software con su Pin.']);
+                    this.$set(this.errors, 'pin', ['Debe configurar al menos un software con su Pin.']);
+                    this.$message.warning('Debe configurar al menos un software con Identificación y Pin.');
                     return;
                 }
                 this.loading_submit = true;

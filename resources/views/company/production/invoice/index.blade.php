@@ -61,7 +61,7 @@
                         @if($environmentStatus['has_software'])
                         <div class="alert alert-success">
                             <i class="fas fa-check-circle"></i>
-                            <strong>Ya tienes un software configurado</strong> (los campos muestran tu Identificación y PIN actuales).
+                            <strong>Ya tienes un software configurado</strong> (los campos muestran tu Identificación y Pin actuales).
                             No necesitas hacer nada aquí: presiona <strong>Siguiente</strong> para continuar.
                         </div>
                         @endif
@@ -80,14 +80,14 @@
                                             name="id"
                                             value="{{ $environmentStatus['has_software'] ? $environmentStatus['software_info']['identifier'] : '' }}"
                                             required
-                                            placeholder="Ej: 12345678-1234-1234-1234-123456789012">
-                                        <small class="form-text text-muted">En la DIAN aparece como Identificación (SoftwareID). No es el TestSetId.</small>
+                                            placeholder="Identificación del portal DIAN">
+                                        <small class="form-text text-muted">Nombre DIAN: Identificación. No es el TestSetId.</small>
                                     </div>
                                 </div>
                                 <div class="col-md-6">
                                     <div class="mb-3">
                                         <label for="software_pin" class="form-label">
-                                            <strong>PIN <span class="text-danger">*</span></strong>
+                                            <strong>Pin <span class="text-danger">*</span></strong>
                                         </label>
                                         <input type="text"
                                             class="form-control"
@@ -95,8 +95,8 @@
                                             name="pin"
                                             value="{{ $environmentStatus['has_software'] ? $environmentStatus['software_info']['pin'] : '' }}"
                                             required
-                                            placeholder="Ej: 12345">
-                                        <small class="form-text text-muted">PIN del software en el portal DIAN (columna Pin).</small>
+                                            placeholder="Pin del portal DIAN">
+                                        <small class="form-text text-muted">Nombre DIAN: Pin.</small>
                                     </div>
                                 </div>
                             </div>
@@ -113,9 +113,9 @@
                         <form id="productionForm" method="POST" action="#" autocomplete="off">
                             @csrf
                             <div class="form-group">
-                                <label for="test_set_id">TestSetId</label>
-                                <input type="text" class="form-control" id="test_set_id" name="test_set_id" required placeholder="Ingrese el TestSetId entregado por la DIAN">
-                                <small class="form-text text-muted">No confundir con Identificación (SoftwareID).</small>
+                                <label for="test_set_id"><strong>TestSetId</strong></label>
+                                <input type="text" class="form-control" id="test_set_id" name="test_set_id" required placeholder="TestSetId del portal DIAN">
+                                <small class="form-text text-muted">Nombre DIAN: TestSetId. No es la Identificación.</small>
                             </div>
                             <button type="submit" class="btn btn-primary mt-2" id="btnIniciar">Iniciar Paso a Producción</button>
                         </form>
@@ -546,7 +546,7 @@
                                         <th>Rango</th>
                                         <th>Inicio Vigencia</th>
                                         <th>Fin Vigencia</th>
-                                        <th>Clave Técnica</th>
+                                        <th>Clave técnica</th>
                                         <th>Acciones</th>
                                     </tr>
                                 </thead>

@@ -74,14 +74,14 @@
                                             name="id"
                                             value="{{ $environmentStatus['has_software'] ? $environmentStatus['software_info']['identifier'] : '' }}"
                                             required
-                                            placeholder="Ej: 12345678-1234-1234-1234-123456789012">
-                                        <small class="form-text text-muted">En la DIAN aparece como Identificación (SoftwareID). No es el TestSetId.</small>
+                                            placeholder="Identificación del portal DIAN">
+                                        <small class="form-text text-muted">Nombre DIAN: Identificación. No es el TestSetId.</small>
                                     </div>
                                 </div>
                                 <div class="col-md-6">
                                     <div class="mb-3">
                                         <label for="software_pin" class="form-label">
-                                            <strong>PIN <span class="text-danger">*</span></strong>
+                                            <strong>Pin <span class="text-danger">*</span></strong>
                                         </label>
                                         <input type="text"
                                             class="form-control"
@@ -89,8 +89,8 @@
                                             name="pin"
                                             value="{{ $environmentStatus['has_software'] ? $environmentStatus['software_info']['pin'] : '' }}"
                                             required
-                                            placeholder="Ej: 12345">
-                                        <small class="form-text text-muted">PIN del software en el portal DIAN (columna Pin).</small>
+                                            placeholder="Pin del portal DIAN">
+                                        <small class="form-text text-muted">Nombre DIAN: Pin.</small>
                                     </div>
                                 </div>
                             </div>
@@ -158,7 +158,7 @@
                                 <div class="row">
                                     <div class="col-md-12">
                                         <div class="form-group">
-                                            <label for="technical_key">Clave Técnica <span class="text-danger">*</span></label>
+                                            <label for="technical_key">Clave técnica <span class="text-danger">*</span></label>
                                             <input type="text" class="form-control" id="technical_key" name="technical_key" value="{{ old('technical_key', $prefill['technical_key'] ?? '') }}">
                                             <div class="invalid-feedback"></div>
                                         </div>

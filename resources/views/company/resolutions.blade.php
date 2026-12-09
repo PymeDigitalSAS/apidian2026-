@@ -74,7 +74,7 @@
                     <th>Rango</th>
                     <th>Inicio</th>
                     <th>Fin</th>
-                    <th>Clave Técnica</th>
+                    <th>Clave técnica</th>
                     <th class="text-right">Acciones</th>
                 </tr>
             </thead>
@@ -210,7 +210,7 @@
                         <div class="row">
                             <div class="col-md-12">
                                 <div class="form-group">
-                                    <label for="technical_key">Clave Técnica <span class="text-danger">*</span></label>
+                                    <label for="technical_key">Clave técnica <span class="text-danger">*</span></label>
                                     <input type="text" class="form-control" id="technical_key" name="technical_key" value="{{ old('technical_key', $prefill['technical_key'] ?? '') }}">
                                     <div class="invalid-feedback"></div>
                                 </div>
@@ -331,7 +331,7 @@
                         <div class="row">
                             <div class="col-md-12">
                                 <div class="form-group">
-                                    <label for="edit_technical_key">Clave Técnica <span class="text-danger">*</span></label>
+                                    <label for="edit_technical_key">Clave técnica <span class="text-danger">*</span></label>
                                     <input type="text" class="form-control" id="edit_technical_key" name="technical_key" value="{{ old('technical_key', $prefill['technical_key'] ?? '') }}">
                                     <div class="invalid-feedback"></div>
                                 </div>

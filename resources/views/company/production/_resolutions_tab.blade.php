@@ -205,7 +205,7 @@
                     <div class="row">
                         <div class="col-md-12">
                             <div class="form-group">
-                                <label>Clave Técnica</label>
+                                <label>Clave técnica</label>
                                 @if ($type === 'support')
                                     {{-- La DIAN no requiere clave técnica para Documento Soporte: campo bloqueado --}}
                                     <input type="text" class="form-control" name="technical_key" value="" readonly
@@ -320,7 +320,7 @@
                     <div class="row">
                         <div class="col-md-12">
                             <div class="form-group">
-                                <label>Clave Técnica</label>
+                                <label>Clave técnica</label>
                                 @if ($type === 'support')
                                     {{-- La DIAN no requiere clave técnica para Documento Soporte: campo bloqueado --}}
                                     <input type="text" class="form-control" name="technical_key" value="" readonly
