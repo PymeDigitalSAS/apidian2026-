@@ -194,6 +194,8 @@
                                     data-id="{{ $row->id }}">
                                     ESTADO
                                 </button>
+                            @endif
+                            @if(\App\Support\DianListado::puedeEliminarDelListado($row))
                                 <br>
                                 <button type="button" class="btn btn-danger btn-xs modalDeleteDocument mt-1"
                                     data-id="{{ $row->id }}"
@@ -357,24 +359,28 @@
     <div class="modal-dialog" role="document">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title" id="deleteDocumentModalLabel">Eliminar documento</h5>
+                <h5 class="modal-title" id="deleteDocumentModalLabel">Confirmar eliminación</h5>
                 <button type="button" class="close" data-dismiss="modal" aria-label="Close">
                     <span aria-hidden="true">&times;</span>
                 </button>
             </div>
             <div class="modal-body">
-                <div class="alert alert-warning mb-2">
-                    Se quitará <strong id="deleteDocumentLabel"></strong> de este listado para poder reemitir el mismo número.
-                    Solo aplica a documentos <strong>no válidos</strong>. No borra nada en la DIAN.
+                <div class="alert alert-danger mb-3">
+                    <strong id="deleteDocumentAlertText">¿Está seguro de eliminar la factura?</strong>
                 </div>
-                <p class="mb-0 text-muted">Confirme solo si ya verificó que la DIAN no tiene ese CUFE (p. ej. código 66).</p>
+                <p class="mb-2">Esta acción quita el documento del listado de APIDIAN para permitir un reenvío del mismo número.</p>
+                <ul class="mb-0 pl-3 text-muted">
+                    <li>Solo se permite si <strong>no</strong> está aceptado por la DIAN (rechazo, código 66 o sin respuesta de envío).</li>
+                    <li>Si la DIAN ya lo aceptó, use <strong>nota crédito</strong>; no elimine.</li>
+                    <li>No se borra nada en los registros de la DIAN.</li>
+                </ul>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancelar</button>
                 <form id="deleteDocumentForm" action="#" method="POST">
                     @csrf
                     @method('DELETE')
-                    <button type="submit" class="btn btn-danger">Eliminar del listado</button>
+                    <button type="submit" class="btn btn-danger" id="deleteDocumentConfirmBtn">Sí, eliminar</button>
                 </form>
             </div>
         </div>
@@ -869,13 +875,91 @@ $(document).ready(function() {
         $('#changeStateModal').modal('show');
     });
 
+    function csrfTokenEliminarDocumento() {
+        return $('meta[name="csrf-token"]').attr('content')
+            || $('#deleteDocumentForm input[name="_token"]').val()
+            || $('input[name="_token"]').first().val()
+            || '';
+    }
+
+    function asegurarModalEliminarDocumento() {
+        if ($('#deleteDocumentModal').length && $('#deleteDocumentForm').length) {
+            return true;
+        }
+        if ($('#deleteDocumentModal').length) {
+            $('#deleteDocumentModal').remove();
+        }
+        var token = csrfTokenEliminarDocumento();
+        var html = ''
+            + '<div class="modal fade" id="deleteDocumentModal" tabindex="-1" role="dialog" aria-hidden="true">'
+            + '  <div class="modal-dialog" role="document"><div class="modal-content">'
+            + '    <div class="modal-header"><h5 class="modal-title">Confirmar eliminación</h5>'
+            + '      <button type="button" class="close" data-dismiss="modal" data-bs-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>'
+            + '    </div>'
+            + '    <div class="modal-body">'
+            + '      <div class="alert alert-danger mb-3"><strong id="deleteDocumentAlertText">¿Está seguro de eliminar la factura?</strong></div>'
+            + '      <p class="mb-0 text-muted">Se quitará del listado de APIDIAN. No borra nada en la DIAN.</p>'
+            + '    </div>'
+            + '    <div class="modal-footer">'
+            + '      <button type="button" class="btn btn-secondary" data-dismiss="modal" data-bs-dismiss="modal">Cancelar</button>'
+            + '      <form id="deleteDocumentForm" action="#" method="POST">'
+            + '        <input type="hidden" name="_token" value="' + $('<div>').text(token).html() + '">'
+            + '        <input type="hidden" name="_method" value="DELETE">'
+            + '        <button type="submit" class="btn btn-danger">Sí, eliminar</button>'
+            + '      </form>'
+            + '    </div>'
+            + '  </div></div>'
+            + '</div>';
+        $('body').append(html);
+        return $('#deleteDocumentModal').length > 0 && $('#deleteDocumentForm').length > 0;
+    }
+
+    function enviarEliminacionDocumento(id, label) {
+        var mensaje = '¿Está seguro de eliminar la factura ' + label + '?\n\nEsta acción no se puede deshacer en el listado.';
+        if (!window.confirm(mensaje)) {
+            return;
+        }
+        var token = csrfTokenEliminarDocumento();
+        var $form = $('<form>', { method: 'POST', action: '{{ url('document') }}/' + id });
+        $form.append($('<input>', { type: 'hidden', name: '_token', value: token }));
+        $form.append($('<input>', { type: 'hidden', name: '_method', value: 'DELETE' }));
+        $('body').append($form);
+        $form.trigger('submit');
+    }
+
     $(document).off('click', '.modalDeleteDocument');
     $(document).on('click', '.modalDeleteDocument', function() {
         var id = $(this).data('id');
         var label = $(this).data('label') || ('#' + id);
-        $('#deleteDocumentLabel').text(label);
-        $('#deleteDocumentForm').attr('action', '{{ url('document') }}/' + id);
-        $('#deleteDocumentModal').modal('show');
+        if (!asegurarModalEliminarDocumento()) {
+            enviarEliminacionDocumento(id, label);
+            return;
+        }
+        var $modal = $('#deleteDocumentModal');
+        var $form = $('#deleteDocumentForm');
+        $('#deleteDocumentAlertText').text('¿Está seguro de eliminar la factura ' + label + '?');
+        $form.attr('action', '{{ url('document') }}/' + id);
+        $form.data('label', label);
+        if (typeof $modal.modal === 'function') {
+            $modal.modal('show');
+        } else if (window.bootstrap && bootstrap.Modal) {
+            bootstrap.Modal.getOrCreateInstance($modal[0]).show();
+        } else {
+            enviarEliminacionDocumento(id, label);
+        }
+    });
+
+    $(document).off('submit', '#deleteDocumentForm');
+    $(document).on('submit', '#deleteDocumentForm', function(e) {
+        var label = $(this).data('label') || '';
+        var ok = window.confirm(
+            label
+                ? ('¿Está seguro de eliminar la factura ' + label + '?\n\nEsta acción no se puede deshacer en el listado.')
+                : '¿Está seguro de eliminar esta factura?\n\nEsta acción no se puede deshacer en el listado.'
+        );
+        if (!ok) {
+            e.preventDefault();
+        }
     });
 
     function updateBulkStateToolbar($card) {

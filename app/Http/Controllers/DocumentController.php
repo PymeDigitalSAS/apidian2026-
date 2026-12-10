@@ -6,6 +6,7 @@ use Illuminate\Http\Request;
 use App\Company;
 use App\Document;
 use App\Software;
+use App\Support\DianListado;
 use App\Http\Resources\DocumentCollection;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use Illuminate\Support\Facades\Log;
@@ -82,8 +83,10 @@ class DocumentController extends Controller
         if ($user && method_exists($user, 'canAccessCompany') && !$user->canAccessCompany($company)) {
             abort(403, 'No tienes acceso a la empresa de este documento.');
         }
-        if ((int) $document->state_document_id === 1) {
-            return redirect()->back()->with('error', 'No se puede eliminar un documento marcado como válido. Verifique en la DIAN antes de forzar un reenvío.');
+
+        $motivo = DianListado::motivoNoEliminable($document);
+        if ($motivo !== null) {
+            return redirect()->back()->with('error', $motivo);
         }
 
         $etiqueta = trim(($document->prefix ?? '').($document->number ?? ''));

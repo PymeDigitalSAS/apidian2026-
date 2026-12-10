@@ -150,6 +150,60 @@ final class DianListado
     }
 
     /**
+     * Arma el arreglo que usan estado()/esTrackIdInexistente a partir del documento.
+     */
+    public static function resultadoDesdeDocumento(Document $doc): array
+    {
+        $rd = $doc->response_dian;
+        if (is_string($rd)) {
+            $decoded = json_decode($rd, true);
+            $rd = is_array($decoded) ? $decoded : [];
+        } elseif (is_object($rd)) {
+            $rd = json_decode(json_encode($rd), true) ?: [];
+        } elseif (!is_array($rd)) {
+            $rd = [];
+        }
+
+        return [
+            'ResponseDian' => $rd,
+            'cufe' => $doc->cufe,
+        ];
+    }
+
+    /**
+     * Solo se puede quitar del listado si no hay aceptación DIAN ni otra vía
+     * (p. ej. nota crédito): rechazo, TrackId 66, o sin respuesta de envío.
+     */
+    public static function puedeEliminarDelListado(Document $doc): bool
+    {
+        return self::motivoNoEliminable($doc) === null;
+    }
+
+    public static function motivoNoEliminable(Document $doc): ?string
+    {
+        if ((int) $doc->state_document_id === 1) {
+            return 'El documento está marcado como válido. No se elimina: anule con nota crédito u otro procedimiento DIAN.';
+        }
+
+        $resultado = self::resultadoDesdeDocumento($doc);
+        if (self::estado($resultado) === 'validado') {
+            return 'La DIAN ya aceptó este documento. No se elimina: debe anularse con nota crédito.';
+        }
+        if (self::estado($resultado) === 'rechazado' || self::esTrackIdInexistente($resultado)) {
+            return null;
+        }
+
+        $rd = $doc->response_dian;
+        $vacio = $rd === null || $rd === '' || $rd === false
+            || (is_string($rd) && trim($rd) === '');
+        if ($vacio) {
+            return null;
+        }
+
+        return 'El documento tiene una respuesta DIAN pendiente o inconclusa. Consulte el estado; si fue aceptado use nota crédito, no elimínelo.';
+    }
+
+    /**
      * Prepara un valor para la columna JSON documents.response_dian.
      * Nunca devuelve cadena vacía: provoca SQLSTATE[23000] / 4025.
      *

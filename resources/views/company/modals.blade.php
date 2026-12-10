@@ -118,6 +118,39 @@
     </div>
 </div>
 
+<!-- Modal eliminar documento (soft-delete; no afecta DIAN). Vive aquí porque production/index usa company.modals. -->
+<div class="modal fade" id="deleteDocumentModal" tabindex="-1" role="dialog" aria-labelledby="deleteDocumentModalLabel" aria-hidden="true">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="deleteDocumentModalLabel">Confirmar eliminación</h5>
+                <button type="button" class="close" data-bs-dismiss="modal" data-dismiss="modal" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div class="alert alert-danger mb-3">
+                    <strong id="deleteDocumentAlertText">¿Está seguro de eliminar la factura?</strong>
+                </div>
+                <p class="mb-2">Esta acción quita el documento del listado de APIDIAN para permitir un reenvío del mismo número.</p>
+                <ul class="mb-0 pl-3 text-muted">
+                    <li>Solo se permite si <strong>no</strong> está aceptado por la DIAN (rechazo, código 66 o sin respuesta de envío).</li>
+                    <li>Si la DIAN ya lo aceptó, use <strong>nota crédito</strong>; no elimine.</li>
+                    <li>No se borra nada en los registros de la DIAN.</li>
+                </ul>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" data-dismiss="modal">Cancelar</button>
+                <form id="deleteDocumentForm" action="#" method="POST">
+                    @csrf
+                    @method('DELETE')
+                    <button type="submit" class="btn btn-danger" id="deleteDocumentConfirmBtn">Sí, eliminar</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
 <!-- Modal Excel a JSON -->
 <div class="modal fade" id="excelModal" tabindex="-1" role="dialog" aria-labelledby="excelModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-lg" role="document">
