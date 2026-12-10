@@ -68,6 +68,31 @@ class DocumentController extends Controller
     }
 
     /**
+     * Soft-delete de un documento del listado (p. ej. para reemitir un número
+     * que la DIAN nunca aceptó). No borra nada en la DIAN.
+     */
+    public function destroy(Request $request, Document $document)
+    {
+        $user = auth()->user();
+        $company = Company::where('identification_number', $document->identification_number)->first();
+
+        if (!$company) {
+            return redirect()->back()->with('error', 'No se encontró la empresa del documento.');
+        }
+        if ($user && method_exists($user, 'canAccessCompany') && !$user->canAccessCompany($company)) {
+            abort(403, 'No tienes acceso a la empresa de este documento.');
+        }
+        if ((int) $document->state_document_id === 1) {
+            return redirect()->back()->with('error', 'No se puede eliminar un documento marcado como válido. Verifique en la DIAN antes de forzar un reenvío.');
+        }
+
+        $etiqueta = trim(($document->prefix ?? '').($document->number ?? ''));
+        $document->delete();
+
+        return redirect()->back()->with('success', 'Documento '.$etiqueta.' eliminado del listado. Ya puede reemitirse el mismo número si la DIAN no lo tiene.');
+    }
+
+    /**
      * Consulta cada documento en la DIAN y solo marca como válidos los que la DIAN
      * confirme (IsValid = true). Procesa un lote pequeño por petición.
      */

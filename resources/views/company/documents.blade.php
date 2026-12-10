@@ -30,7 +30,18 @@
 </header>
 @endunless
 
-
+@if(session('success'))
+    <div class="alert alert-success alert-dismissible fade show" role="alert">
+        {{ session('success') }}
+        <button type="button" class="close" data-dismiss="alert" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+    </div>
+@endif
+@if(session('error'))
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        {{ session('error') }}
+        <button type="button" class="close" data-dismiss="alert" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+    </div>
+@endif
 
 @php
     // dd($resolution_credit_notes);
@@ -183,6 +194,12 @@
                                     data-id="{{ $row->id }}">
                                     ESTADO
                                 </button>
+                                <br>
+                                <button type="button" class="btn btn-danger btn-xs modalDeleteDocument mt-1"
+                                    data-id="{{ $row->id }}"
+                                    data-label="{{ $row->prefix }}{{ $row->number }}">
+                                    Eliminar
+                                </button>
                             @endif
                         </td>
                         <td>
@@ -329,6 +346,35 @@
                     @csrf
                     <input type="hidden" name="document_id" id="verificarInput" value=""/>
                     <button type="submit" class="btn btn-success">Confirmar</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal eliminar documento (soft-delete; no afecta DIAN) -->
+<div class="modal fade" id="deleteDocumentModal" tabindex="-1" role="dialog" aria-labelledby="deleteDocumentModalLabel" aria-hidden="true">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="deleteDocumentModalLabel">Eliminar documento</h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div class="alert alert-warning mb-2">
+                    Se quitará <strong id="deleteDocumentLabel"></strong> de este listado para poder reemitir el mismo número.
+                    Solo aplica a documentos <strong>no válidos</strong>. No borra nada en la DIAN.
+                </div>
+                <p class="mb-0 text-muted">Confirme solo si ya verificó que la DIAN no tiene ese CUFE (p. ej. código 66).</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancelar</button>
+                <form id="deleteDocumentForm" action="#" method="POST">
+                    @csrf
+                    @method('DELETE')
+                    <button type="submit" class="btn btn-danger">Eliminar del listado</button>
                 </form>
             </div>
         </div>
@@ -821,6 +867,15 @@ $(document).ready(function() {
         var id = $(this).data('id');
         $('#verificarInput').val(id);
         $('#changeStateModal').modal('show');
+    });
+
+    $(document).off('click', '.modalDeleteDocument');
+    $(document).on('click', '.modalDeleteDocument', function() {
+        var id = $(this).data('id');
+        var label = $(this).data('label') || ('#' + id);
+        $('#deleteDocumentLabel').text(label);
+        $('#deleteDocumentForm').attr('action', '{{ url('document') }}/' + id);
+        $('#deleteDocumentModal').modal('show');
     });
 
     function updateBulkStateToolbar($card) {
