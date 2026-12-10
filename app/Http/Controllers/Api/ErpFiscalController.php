@@ -166,25 +166,45 @@ class ErpFiscalController extends Controller
         $op = $this->consultaPropia($request)->where('clave_idempotencia', $datos['clave'])->first();
         abort_unless($op, 404, 'Operación no encontrada.');
         $resultado = $this->resultadoActual($op);
-        $identificador = $datos['identificador'] ?? '';
-        $permitidos = [];
-        $buscar = function ($nodo) use (&$buscar, &$permitidos) {
-            if (!is_array($nodo)) { return; }
+        $identificador = trim((string) ($datos['identificador'] ?? ''));
+        $idsDocumento = [];
+        $idsZip = [];
+        $buscar = function ($nodo) use (&$buscar, &$idsDocumento, &$idsZip) {
+            if (!is_array($nodo)) {
+                return;
+            }
             foreach ($nodo as $key => $valor) {
-                if (in_array($key, ['cufe', 'cude', 'XmlDocumentKey', 'ZipKey'], true) && is_string($valor)) { $permitidos[] = $valor; }
-                elseif (is_array($valor)) { $buscar($valor); }
+                if (is_string($valor) && $valor !== '') {
+                    if (in_array($key, ['cufe', 'cude', 'XmlDocumentKey'], true)) {
+                        $idsDocumento[] = $valor;
+                    } elseif ($key === 'ZipKey') {
+                        $idsZip[] = $valor;
+                    }
+                } elseif (is_array($valor)) {
+                    $buscar($valor);
+                }
             }
         };
         $buscar($resultado);
         $registrado = $this->documentoRegistrado($op);
         if ($registrado && !empty($registrado->cufe)) {
-            $permitidos[] = (string) $registrado->cufe;
+            $idsDocumento[] = (string) $registrado->cufe;
         }
-        $permitidos = array_values(array_unique($permitidos));
-        if ($identificador === '' && !empty($permitidos)) {
-            $identificador = $permitidos[0];
+        $idsDocumento = array_values(array_unique($idsDocumento));
+        $idsZip = array_values(array_unique($idsZip));
+        // GetStatusZip exige ZipKey; GetStatus exige CUFE/CUDE. Mezclarlos produce error 66 de la DIAN.
+        $preferidos = $datos['tipo'] === 'zip' ? $idsZip : $idsDocumento;
+        $permitidos = array_values(array_unique(array_merge($preferidos, $idsDocumento, $idsZip)));
+        if ($identificador === '' && !empty($preferidos)) {
+            $identificador = $preferidos[0];
         }
-        abort_unless($identificador && in_array($identificador, $permitidos, true), 409, 'No existe identificador verificable para consultar; requiere conciliación operativa.');
+        abort_unless($identificador !== '' && in_array($identificador, $permitidos, true), 409, 'No existe identificador verificable para consultar; requiere conciliación operativa.');
+        if ($datos['tipo'] === 'zip' && !in_array($identificador, $idsZip, true) && in_array($identificador, $idsDocumento, true)) {
+            abort(422, 'Para tipo=zip debe enviarse el ZipKey, no el CUFE/CUDE.');
+        }
+        if ($datos['tipo'] === 'document' && !in_array($identificador, $idsDocumento, true) && in_array($identificador, $idsZip, true)) {
+            abort(422, 'Para tipo=document debe enviarse el CUFE/CUDE, no el ZipKey.');
+        }
         $validado = $this->peticionValidada(\App\Http\Requests\Api\StatusRequest::class, $request, ['sendmail' => false, 'sendmailtome' => false]);
         $controller = app(StateController::class);
         $respuesta = $datos['tipo'] === 'zip' ? $controller->zip($validado, $identificador) : $controller->document($validado, $identificador);
