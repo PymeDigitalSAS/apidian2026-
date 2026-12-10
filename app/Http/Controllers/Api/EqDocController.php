@@ -546,7 +546,7 @@ class EqDocController extends Controller
                 return $e->getMessage().' '.preg_replace("/[\r\n|\n|\r]+/", "", json_encode($respuestadian));
             }
 
-            $invoice_doc->response_dian = json_encode($respuestadian);
+            $invoice_doc->response_dian = $respuestadian;
             $invoice_doc->save();
 
             return [
@@ -660,7 +660,7 @@ class EqDocController extends Controller
                 return $e->getMessage().' '.preg_replace("/[\r\n|\n|\r]+/", "", json_encode($respuestadian));
             }
 
-            $invoice_doc->response_dian = json_encode($respuestadian);
+            $invoice_doc->response_dian = $respuestadian;
             $invoice_doc->save();
 
             // Subir archivos a S3 si está configurado

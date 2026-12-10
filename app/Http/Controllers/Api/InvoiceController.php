@@ -759,7 +759,8 @@ class InvoiceController extends Controller
         if(config('system_configuration.save_response_dian_to_db')){
             $invoice_doc->response_api = json_encode($response);
         }
-        $invoice_doc->response_dian = json_encode($respuestadian);
+        // El mutator de Document normaliza a JSON válido o NULL (evita error 4025).
+        $invoice_doc->response_dian = $respuestadian;
         $invoice_doc->save();
 
         return $response;
@@ -1034,7 +1035,7 @@ class InvoiceController extends Controller
 
         if ($request->GuardarEn){
             $respDian = $sendTestSetAsync->signToSend($request->GuardarEn."\\ReqFE-{$resolution->next_consecutive}.xml")->getResponseToObject($request->GuardarEn."\\RptaFE-{$resolution->next_consecutive}.xml");
-            $invoice_doc->response_dian = json_encode($respDian);
+            $invoice_doc->response_dian = $respDian;
             $invoice_doc->save();
             return [
                 'message' => "{$typeDocument->name} #{$resolution->next_consecutive} generada con éxito",
@@ -1065,7 +1066,7 @@ class InvoiceController extends Controller
                 "public/{$company->identification_number}/RptaFE-{$resolution->next_consecutive}.xml",
             ]);
 
-            $invoice_doc->response_dian = json_encode($respDian);
+            $invoice_doc->response_dian = $respDian;
             $invoice_doc->save();
 
             return [

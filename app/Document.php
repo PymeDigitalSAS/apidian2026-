@@ -78,6 +78,50 @@ class Document extends Model
         'response_dian'
     ];
 
+    protected static function boot()
+    {
+        parent::boot();
+
+        // Cinturón de seguridad: MySQL JSON (error 4025) rechaza ''.
+        static::saving(function (self $document) {
+            if (array_key_exists('response_dian', $document->attributes)
+                && $document->attributes['response_dian'] === '') {
+                $document->attributes['response_dian'] = null;
+            }
+        });
+    }
+
+    /**
+     * Evita SQLSTATE 4025: la columna JSON no admite ''.
+     *
+     * @param mixed $value
+     */
+    public function setResponseDianAttribute($value): void
+    {
+        if (class_exists(\App\Support\DianListado::class)) {
+            $this->attributes['response_dian'] = \App\Support\DianListado::normalizarResponseDian($value);
+            return;
+        }
+        if ($value === null || $value === '' || $value === false) {
+            $this->attributes['response_dian'] = null;
+            return;
+        }
+        if (is_array($value) || is_object($value)) {
+            $json = json_encode($value, JSON_UNESCAPED_UNICODE);
+            $this->attributes['response_dian'] = ($json === false || $json === '') ? null : $json;
+            return;
+        }
+        $trim = trim((string) $value);
+        if ($trim === '') {
+            $this->attributes['response_dian'] = null;
+            return;
+        }
+        json_decode($trim);
+        $this->attributes['response_dian'] = json_last_error() === JSON_ERROR_NONE
+            ? $trim
+            : (json_encode(['message' => $trim], JSON_UNESCAPED_UNICODE) ?: null);
+    }
+
     /**
      * The attributes that should be mutated to dates.
      *

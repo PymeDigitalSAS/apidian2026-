@@ -109,15 +109,49 @@ final class DianListado
         if (is_string($cufe) && $cufe !== '') {
             $doc->cufe = $cufe;
         }
-        if (isset($resultado['ResponseDian'])) {
-            $doc->response_dian = is_string($resultado['ResponseDian'])
-                ? $resultado['ResponseDian']
-                : json_encode($resultado['ResponseDian']);
+        if (array_key_exists('ResponseDian', $resultado)) {
+            $normalizado = self::normalizarResponseDian($resultado['ResponseDian']);
+            // MySQL JSON rechaza '' (error 4025). Solo guardar JSON válido o dejar NULL.
+            if ($normalizado !== null) {
+                $doc->response_dian = $normalizado;
+            }
         }
         if (self::estado($resultado) === 'validado') {
             $doc->state_document_id = 1;
         }
         $doc->save();
+    }
+
+    /**
+     * Prepara un valor para la columna JSON documents.response_dian.
+     * Nunca devuelve cadena vacía: provoca SQLSTATE[23000] / 4025.
+     *
+     * @param mixed $valor
+     */
+    public static function normalizarResponseDian($valor): ?string
+    {
+        if ($valor === null || $valor === '' || $valor === false) {
+            return null;
+        }
+        if (is_string($valor)) {
+            $trim = trim($valor);
+            if ($trim === '' || strcasecmp($trim, 'null') === 0) {
+                return null;
+            }
+            json_decode($trim);
+            if (json_last_error() === JSON_ERROR_NONE) {
+                return $trim;
+            }
+
+            return json_encode(['message' => $trim], JSON_UNESCAPED_UNICODE) ?: null;
+        }
+        if (is_array($valor) || is_object($valor)) {
+            $json = json_encode($valor, JSON_UNESCAPED_UNICODE);
+
+            return ($json === false || $json === '') ? null : $json;
+        }
+
+        return null;
     }
 
     public static function sincronizarOperacion(object $op, ?array $resultado = null): void
