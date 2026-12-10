@@ -1121,13 +1121,14 @@ trait DocumentTrait
 
          } elseif($template == 14) {
 
-            // Plantilla 14: factura con franja oscura a sangre. El encabezado
-            // y el pie ocupan todo el ancho, y el cuerpo se separa con padding.
+            // Plantilla 14: factura con franja oscura a sangre. Encabezado alto
+            // (logo + datos empresa legibles); el QR va en el cuerpo a tamaño
+            // usable y el pie queda solo con resolucion/CUFE.
             $format_print = 'A4';
-            $margin_top = '40';
+            $margin_top = '54';
             $margin_left = '0';
             $margin_right = '0';
-            $margin_bottom = '24';
+            $margin_bottom = '22';
             $margin_header = 0;
             $margin_footer = 0;
 

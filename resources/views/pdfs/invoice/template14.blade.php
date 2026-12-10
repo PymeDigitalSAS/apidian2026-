@@ -14,17 +14,17 @@
     $t14notas = trim((string) ($notes ?: ($request->notes ?? '')));
 @endphp
 <body>
-    <div style="padding: 4mm 14mm 0 14mm; font-size: 10px; color: #1d2430;">
+    <div style="padding: 5mm 12mm 2mm 12mm; font-size: 12px; color: #1d2430;">
         @if(!empty($request->head_note))
-            <p style="text-align: center; font-size: 8px; margin: 0 0 8px 0;">{{ $request->head_note }}</p>
+            <p style="text-align: center; font-size: 10px; margin: 0 0 8px 0;">{{ $request->head_note }}</p>
         @endif
 
-        <table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom: 8mm;">
+        <table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom: 7mm;">
             <tr>
-                <td style="width: 50%; vertical-align: top; padding-right: 12px;">
-                    <div style="font-size: 13px; font-weight: bold; margin-bottom: 4px;">Datos del cliente</div>
-                    <div style="font-size: 10px; line-height: 1.45; color: #2a313c;">
-                        {{ $customer->name }}<br>
+                <td style="width: 50%; vertical-align: top; padding-right: 14px;">
+                    <div style="font-size: 14px; font-weight: bold; margin-bottom: 5px; color: #0C324A;">Datos del cliente</div>
+                    <div style="font-size: 12px; line-height: 1.5; color: #1a2430;">
+                        <strong>{{ $customer->name }}</strong><br>
                         @if(!empty(optional($customer->company)->identification_number))
                             {{ $customer->company->identification_number }}@if(!empty($request->customer['dv']))-{{ $request->customer['dv'] }}@endif<br>
                         @endif
@@ -42,10 +42,10 @@
                         @endif
                     </div>
                 </td>
-                <td style="width: 50%; vertical-align: top; padding-left: 12px;">
-                    <div style="font-size: 13px; font-weight: bold; margin-bottom: 4px;">Datos del emisor</div>
-                    <div style="font-size: 10px; line-height: 1.45; color: #2a313c;">
-                        {{ $user->name }}<br>
+                <td style="width: 50%; vertical-align: top; padding-left: 14px;">
+                    <div style="font-size: 14px; font-weight: bold; margin-bottom: 5px; color: #0C324A;">Datos del emisor</div>
+                    <div style="font-size: 12px; line-height: 1.5; color: #1a2430;">
+                        <strong>{{ $user->name }}</strong><br>
                         NIT {{ $company->identification_number }}-{{ $company->dv }}<br>
                         {{ $company->address }}<br>
                         @if(optional($company->municipality)->name)
@@ -63,13 +63,13 @@
             </tr>
         </table>
 
-        <table width="100%" cellpadding="7" cellspacing="0" style="border-collapse: collapse; font-size: 10px;">
+        <table width="100%" cellpadding="8" cellspacing="0" style="border-collapse: collapse; font-size: 11px;">
             <thead>
                 <tr>
-                    <td style="background-color: #26323E; color: #ffffff; font-weight: bold; font-size: 9px;">PRODUCTO/SERVICIO</td>
-                    <td style="background-color: #26323E; color: #ffffff; font-weight: bold; font-size: 9px; text-align: right; width: 18%;">PRECIO</td>
-                    <td style="background-color: #26323E; color: #ffffff; font-weight: bold; font-size: 9px; text-align: center; width: 14%;">UNIDAD</td>
-                    <td style="background-color: #26323E; color: #ffffff; font-weight: bold; font-size: 9px; text-align: right; width: 18%;">TOTAL</td>
+                    <td style="background-color: #26323E; color: #ffffff; font-weight: bold; font-size: 11px;">PRODUCTO/SERVICIO</td>
+                    <td style="background-color: #26323E; color: #ffffff; font-weight: bold; font-size: 11px; text-align: right; width: 18%;">PRECIO</td>
+                    <td style="background-color: #26323E; color: #ffffff; font-weight: bold; font-size: 11px; text-align: center; width: 14%;">UNIDAD</td>
+                    <td style="background-color: #26323E; color: #ffffff; font-weight: bold; font-size: 11px; text-align: right; width: 18%;">TOTAL</td>
                 </tr>
             </thead>
             <tbody>
@@ -83,7 +83,7 @@
                         <td bgcolor="{{ $t14fondo }}" style="background-color: {{ $t14fondo }}; vertical-align: top;">
                             {{ $linea['description'] ?? '' }}
                             @if(!empty($linea['notes']))
-                                <br><span style="font-size: 8px; color: #5c6570;">{{ $linea['notes'] }}</span>
+                                <br><span style="font-size: 9px; color: #5c6570;">{{ $linea['notes'] }}</span>
                             @endif
                         </td>
                         <td bgcolor="{{ $t14fondo }}" style="background-color: {{ $t14fondo }}; text-align: right; vertical-align: top;">{{ $t14m($linea['price_amount'] ?? 0) }}</td>
@@ -94,12 +94,12 @@
             </tbody>
         </table>
 
-        <table width="100%" cellpadding="0" cellspacing="0" style="margin-top: 8mm;">
+        <table width="100%" cellpadding="0" cellspacing="0" style="margin-top: 7mm;">
             <tr>
-                <td style="width: 55%; vertical-align: top; padding-right: 16px;">
-                    <div style="font-size: 13px; font-weight: bold; margin-bottom: 4px;">Método de pago</div>
+                <td style="width: 38%; vertical-align: top; padding-right: 12px;">
+                    <div style="font-size: 14px; font-weight: bold; margin-bottom: 5px; color: #0C324A;">Método de pago</div>
                     @if($t14pf)
-                        <div style="font-size: 10px; line-height: 1.45;">
+                        <div style="font-size: 12px; line-height: 1.5;">
                             <strong>{{ $t14pf['name'] ?? '' }}</strong>
                             @if(!empty($t14pf['nameMethod']))
                                 <br>{{ $t14pf['nameMethod'] }}
@@ -110,15 +110,21 @@
                         </div>
                     @endif
                     @if($t14notas !== '')
-                        <div style="font-size: 13px; font-weight: bold; margin: 8px 0 4px 0;">Términos y condiciones</div>
-                        <div style="font-size: 8.5px; line-height: 1.4; color: #2a313c;">{{ $t14notas }}</div>
+                        <div style="font-size: 14px; font-weight: bold; margin: 10px 0 5px 0; color: #0C324A;">Términos y condiciones</div>
+                        <div style="font-size: 10px; line-height: 1.45; color: #1a2430;">{{ $t14notas }}</div>
                     @endif
                     @if(!empty($request->foot_note))
-                        <div style="font-size: 8px; margin-top: 6px; color: #5c6570;">{{ $request->foot_note }}</div>
+                        <div style="font-size: 9px; margin-top: 6px; color: #5c6570;">{{ $request->foot_note }}</div>
                     @endif
                 </td>
-                <td style="width: 45%; vertical-align: top;">
-                    <table width="100%" cellpadding="3" cellspacing="0" style="font-size: 11px;">
+                <td style="width: 24%; vertical-align: top; text-align: center; padding: 0 8px;">
+                    @if(!empty($imageQr))
+                        <img src="{{ $imageQr }}" alt="QR" style="width: 118px; height: 118px; border: 1px solid #c5d0da; padding: 5px; background: #ffffff;">
+                        <div style="font-size: 9px; color: #3a4654; margin-top: 4px;">Código QR DIAN</div>
+                    @endif
+                </td>
+                <td style="width: 38%; vertical-align: top;">
+                    <table width="100%" cellpadding="4" cellspacing="0" style="font-size: 12px;">
                         <tr>
                             <td style="font-weight: bold;">SUBTOTAL</td>
                             <td style="text-align: right;">{{ $t14m($t14subtotal) }}</td>
@@ -136,8 +142,8 @@
                             </tr>
                         @endif
                         <tr>
-                            <td style="font-weight: bold; border-bottom: 1px solid #0C324A; padding-bottom: 6px;">IMPUESTOS</td>
-                            <td style="text-align: right; border-bottom: 1px solid #0C324A; padding-bottom: 6px;">{{ $t14m($t14impuestos) }}</td>
+                            <td style="font-weight: bold; border-bottom: 1.5px solid #0C324A; padding-bottom: 7px;">IMPUESTOS</td>
+                            <td style="text-align: right; border-bottom: 1.5px solid #0C324A; padding-bottom: 7px;">{{ $t14m($t14impuestos) }}</td>
                         </tr>
                         @if($t14ret > 0)
                             <tr>
@@ -146,14 +152,14 @@
                             </tr>
                         @endif
                         <tr>
-                            <td style="font-size: 13px; font-weight: bold; color: #0C324A; padding-top: 6px;">TOTAL</td>
-                            <td style="font-size: 13px; font-weight: bold; color: #0C324A; text-align: right; padding-top: 6px;">{{ $t14m($t14total) }}</td>
+                            <td style="font-size: 15px; font-weight: bold; color: #0C324A; padding-top: 8px;">TOTAL</td>
+                            <td style="font-size: 15px; font-weight: bold; color: #0C324A; text-align: right; padding-top: 8px;">{{ $t14m($t14total) }}</td>
                         </tr>
                     </table>
                     @if(!empty($firma_facturacion))
-                        <div style="text-align: right; margin-top: 8px;">
-                            <img src="{{ $firma_facturacion }}" alt="firma" style="max-width: 140px; max-height: 55px;">
-                            <div style="font-size: 8px;">{{ $user->name }}</div>
+                        <div style="text-align: right; margin-top: 10px;">
+                            <img src="{{ $firma_facturacion }}" alt="firma" style="max-width: 160px; max-height: 60px;">
+                            <div style="font-size: 10px;">{{ $user->name }}</div>
                         </div>
                     @endif
                 </td>
