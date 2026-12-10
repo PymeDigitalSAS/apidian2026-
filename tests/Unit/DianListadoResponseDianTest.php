@@ -29,4 +29,26 @@ class DianListadoResponseDianTest extends TestCase
         $decoded = json_decode($out, true);
         $this->assertSame('Procesado Correctamente.', $decoded['message'] ?? null);
     }
+
+    public function test_detecta_trackid_inexistente_codigo_66(): void
+    {
+        $resultado = [
+            'ResponseDian' => [
+                'Envelope' => [
+                    'Body' => [
+                        'GetStatusResponse' => [
+                            'GetStatusResult' => [
+                                'IsValid' => 'false',
+                                'StatusCode' => '66',
+                                'StatusDescription' => 'TrackId no existe en los registros de la DIAN.',
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+        ];
+
+        $this->assertTrue(DianListado::esTrackIdInexistente($resultado));
+        $this->assertSame('pendiente', DianListado::estado($resultado));
+    }
 }

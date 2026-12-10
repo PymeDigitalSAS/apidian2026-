@@ -53,6 +53,22 @@ final class DianListado
         return null;
     }
 
+    /** Código 66: GetStatus/GetStatusZip con CUFE o ZipKey que la DIAN no tiene. */
+    public static function esTrackIdInexistente(array $resultado): bool
+    {
+        $nodo = self::nodo($resultado);
+        if (!$nodo) {
+            return false;
+        }
+        $codigo = self::texto($nodo['StatusCode'] ?? '');
+        $descripcion = self::texto($nodo['StatusDescription'] ?? '');
+        if ($descripcion === '') {
+            $descripcion = self::texto($nodo['StatusMessage'] ?? '');
+        }
+
+        return $codigo === '66' || stripos($descripcion, 'TrackId no existe') !== false;
+    }
+
     public static function estado(array $resultado): string
     {
         $nodo = self::nodo($resultado);
@@ -77,6 +93,10 @@ final class DianListado
         if ($codigo === '99' && in_array($valido, [false, 'false', 'False', 0, '0'], true)) {
             return 'rechazado';
         }
+        // 66 = identificador desconocido (suele ser CUFE local consultado antes de aceptación, o ZipKey/ambiente incorrecto).
+        if (self::esTrackIdInexistente($resultado)) {
+            return 'pendiente';
+        }
 
         return 'pendiente';
     }
@@ -92,8 +112,15 @@ final class DianListado
             return $original;
         }
         $extra = json_decode($consulta->respuesta ?? '{}', true) ?: [];
+        if (!is_array($extra)) {
+            return $original;
+        }
+        // Una consulta GetStatus 66 no debe tapar el ZipKey / ResponseDian del envío original.
+        if (self::esTrackIdInexistente($extra) && isset($original['ResponseDian'])) {
+            unset($extra['ResponseDian']);
+        }
 
-        return is_array($extra) ? array_replace($original, $extra) : $original;
+        return array_replace($original, $extra);
     }
 
     public static function aplicar(Document $doc, array $resultado): void
@@ -109,7 +136,7 @@ final class DianListado
         if (is_string($cufe) && $cufe !== '') {
             $doc->cufe = $cufe;
         }
-        if (array_key_exists('ResponseDian', $resultado)) {
+        if (array_key_exists('ResponseDian', $resultado) && !self::esTrackIdInexistente($resultado)) {
             $normalizado = self::normalizarResponseDian($resultado['ResponseDian']);
             // MySQL JSON rechaza '' (error 4025). Solo guardar JSON válido o dejar NULL.
             if ($normalizado !== null) {
@@ -156,25 +183,30 @@ final class DianListado
 
     public static function sincronizarOperacion(object $op, ?array $resultado = null): void
     {
-        $resultado = $resultado ?? self::resultadoOperacion($op);
-        $prefijo = (string) ($op->prefijo ?? '');
-        $numero = (int) ($op->numero ?? 0);
-        if ($prefijo === '' || $numero < 1) {
-            return;
+        try {
+            $resultado = $resultado ?? self::resultadoOperacion($op);
+            $prefijo = (string) ($op->prefijo ?? '');
+            $numero = (int) ($op->numero ?? 0);
+            if ($prefijo === '' || $numero < 1) {
+                return;
+            }
+            $nit = DB::table('companies')->where('id', $op->empresa_id)->value('identification_number');
+            if (!$nit) {
+                return;
+            }
+            $doc = Document::query()
+                ->where('identification_number', $nit)
+                ->where('prefix', $prefijo)
+                ->where('number', $numero)
+                ->latest('id')
+                ->first();
+            if (!$doc) {
+                return;
+            }
+            self::aplicar($doc, $resultado);
+        } catch (\Throwable $e) {
+            // El listado interno no debe tumbar la respuesta fiscal al ERP (p. ej. JSON vacío en response_dian).
+            report($e);
         }
-        $nit = DB::table('companies')->where('id', $op->empresa_id)->value('identification_number');
-        if (!$nit) {
-            return;
-        }
-        $doc = Document::query()
-            ->where('identification_number', $nit)
-            ->where('prefix', $prefijo)
-            ->where('number', $numero)
-            ->latest('id')
-            ->first();
-        if (!$doc) {
-            return;
-        }
-        self::aplicar($doc, $resultado);
     }
 }

@@ -131,8 +131,12 @@ class ErpFiscalController extends Controller
                 }
                 $anterior = $this->consultaPropia($request)->where('tipo_documento', $entrada['tipo'])->where('prefijo', $carga['prefix'])->where('numero', $carga['number'])->orderByDesc('revision')->first();
                 if ($anterior) {
-                    $puedeReemitir = $this->estadoDian($this->resultadoActual($anterior)) === 'rechazado' || $this->falloAntesDeDian($anterior);
-                    abort_unless($puedeReemitir, 409, 'El número está reservado; sólo un rechazo definitivo admite otra revisión.');
+                    $estadoAnterior = $this->estadoDian($this->resultadoActual($anterior));
+                    // Reenvío «de cero» si DIAN no validó (rechazo, fallo local o resultado inconcluso sin documento aprobado).
+                    $puedeReemitir = $estadoAnterior === 'rechazado'
+                        || $this->falloAntesDeDian($anterior)
+                        || ($estadoAnterior !== 'validado' && !$this->documentoAprobado($anterior));
+                    abort_unless($puedeReemitir, 409, 'El número está reservado; sólo un rechazo definitivo o un envío no validado admiten otra revisión.');
                 }
                 DB::table('erp_operaciones_fiscales')->insert(['id' => $id, 'empresa_id' => $request->user()->company->id, 'ambiente' => $request->header('X-ERP-Ambiente'), 'clave_idempotencia' => $clave, 'huella' => $huella, 'tipo_documento' => $entrada['tipo'], 'prefijo' => $carga['prefix'], 'numero' => $carga['number'], 'revision' => $anterior ? $anterior->revision + 1 : 1, 'estado' => 'procesando', 'carga' => $this->canonizar($entrada), 'creado_en' => now(), 'actualizado_en' => now()]);
                 return true;
@@ -255,11 +259,25 @@ class ErpFiscalController extends Controller
      */
     private function falloAntesDeDian(object $op): bool
     {
-        if (($op->estado ?? '') !== 'resultado_desconocido' || !empty($op->respuesta)) {
+        if (($op->estado ?? '') !== 'resultado_desconocido') {
             return false;
         }
-        if (DB::table('erp_consultas_fiscales')->where('operacion_id', $op->id)->exists()) {
+        // Si ya hay un documento aprobado (CUFE + estado válido), no es fallo local.
+        if ($this->documentoAprobado($op)) {
             return false;
+        }
+        // Respuesta vacía o sin IsValid: el SOAP pudo fallar al persistir (p. ej. response_dian).
+        if (!empty($op->respuesta)) {
+            $estado = $this->estadoDian($this->resultadoActual($op));
+            if ($estado === 'validado') {
+                return false;
+            }
+            // Inconcluso con respuesta pero sin validación DIAN: se permite reintento con nueva clave.
+            return true;
+        }
+        if (DB::table('erp_consultas_fiscales')->where('operacion_id', $op->id)->exists()) {
+            // Hubo consultas posteriores: sólo reintentar si ninguna dejó documento aprobado.
+            return !$this->documentoAprobado($op);
         }
         $prefijo = trim((string) ($op->prefijo ?? ''));
         $numero = (int) ($op->numero ?? 0);
@@ -272,11 +290,15 @@ class ErpFiscalController extends Controller
         }
         $desde = \Carbon\Carbon::parse($op->creado_en)->subSeconds(5);
 
+        // Solo cuenta como «llegó a DIAN» un documento con CUFE usable.
         return !DB::table('documents')
             ->where('identification_number', $nit)
             ->whereRaw('TRIM(prefix) = ?', [$prefijo])
             ->whereRaw(SqlDialect::castInt('number') . ' = ?', [$numero])
             ->where('created_at', '>=', $desde)
+            ->whereNotNull('cufe')
+            ->where('cufe', '!=', '')
+            ->whereNull('deleted_at')
             ->exists();
     }
 
@@ -320,6 +342,8 @@ class ErpFiscalController extends Controller
             ->whereRaw('TRIM(prefix) = ?', [$prefijo])
             ->whereRaw(SqlDialect::castInt('number') . ' = ?', [$numero])
             ->where('state_document_id', 1)
+            ->whereNotNull('cufe')
+            ->where('cufe', '!=', '')
             ->whereNull('deleted_at')
             ->orderByDesc('id')
             ->first(['id', 'cufe', 'response_dian']);

@@ -189,7 +189,16 @@ class DocumentController extends Controller
             return ['estado' => 'validado', 'mensaje' => 'Aceptado por la DIAN.'];
         }
 
+        $codigo = (string) ($resultado->StatusCode ?? '');
         $motivo = (string) ($resultado->StatusDescription ?? $resultado->StatusMessage ?? 'Sin aceptación en la DIAN.');
+        if ($codigo === '66' || stripos($motivo, 'TrackId no existe') !== false) {
+            $hint = ((int) $doc->ambient_id === 2)
+                ? ' En habilitación el CUFE local no sirve para GetStatus hasta que la DIAN acepte el set: consulte el ZipKey con GetStatusZip.'
+                : ' Verifique ambiente (hab/prod) y que el documento haya sido aceptado por la DIAN; el CUFE local no implica registro.';
+
+            return ['estado' => 'no_aceptado', 'mensaje' => $motivo.$hint];
+        }
+
         return ['estado' => 'no_aceptado', 'mensaje' => $motivo];
     }
 
