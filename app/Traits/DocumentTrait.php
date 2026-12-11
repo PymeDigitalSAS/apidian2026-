@@ -1121,14 +1121,13 @@ trait DocumentTrait
 
          } elseif($template == 14) {
 
-            // Plantilla 14: factura con franja oscura a sangre. Encabezado alto
-            // (logo + datos empresa legibles); el QR va en el cuerpo a tamaño
-            // usable y el pie queda solo con resolucion/CUFE.
+            // Plantilla 14: franja oscura a sangre, diseño limpio. Encabezado
+            // con datos empresa/DIAN; QR en cuerpo; pie con resolucion/CUFE.
             $format_print = 'A4';
-            $margin_top = '54';
+            $margin_top = '58';
             $margin_left = '0';
             $margin_right = '0';
-            $margin_bottom = '22';
+            $margin_bottom = '20';
             $margin_header = 0;
             $margin_footer = 0;
 

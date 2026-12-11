@@ -12,50 +12,74 @@
     $t14subtotal = (float) ($t14lmt['line_extension_amount'] ?? 0);
     $t14total = (float) ($t14lmt['payable_amount'] ?? 0);
     $t14notas = trim((string) ($notes ?: ($request->notes ?? '')));
+
+    $t14cliNit = optional(optional($customer)->company)->identification_number;
+    $t14cliDv = $request->customer['dv'] ?? null;
+    $t14cliDir = $request->customer['address'] ?? optional(optional($customer)->company)->address;
+    $t14cliTel = $request->customer['phone'] ?? optional(optional($customer)->company)->phone;
+    $t14cliMail = $request->customer['email'] ?? optional($customer)->email;
+    $t14cliCiudad = optional(optional(optional($customer)->company)->municipality)->name;
+    $t14vendedor = data_get($request, 'seller.name');
+
+    $t14moneda = 'COP';
+    try {
+        if (!empty($request->idcurrency)) {
+            $t14cur = \App\TypeCurrency::find($request->idcurrency);
+            $t14moneda = $t14cur->code ?? ($t14cur->name ?? 'COP');
+        }
+    } catch (\Throwable $e) {
+        $t14moneda = 'COP';
+    }
+
+    $t14soft = $request->software_manufacturer ?? [];
+    $t14softNombre = $t14soft['business_name'] ?? ($t14soft['name'] ?? 'PYMEDIGITAL S.A.S');
+    if ($t14softNombre === '') {
+        $t14softNombre = 'PYMEDIGITAL S.A.S';
+    }
 @endphp
 <body>
-    <div style="padding: 5mm 12mm 2mm 12mm; font-size: 12px; color: #1d2430;">
+    <div style="padding: 5mm 12mm 2mm 12mm; font-size: 11px; color: #1d2430;">
         @if(!empty($request->head_note))
-            <p style="text-align: center; font-size: 10px; margin: 0 0 8px 0;">{{ $request->head_note }}</p>
+            <p style="text-align: center; font-size: 9px; margin: 0 0 8px 0;">{{ $request->head_note }}</p>
         @endif
 
         <table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom: 7mm;">
             <tr>
                 <td style="width: 50%; vertical-align: top; padding-right: 14px;">
-                    <div style="font-size: 14px; font-weight: bold; margin-bottom: 5px; color: #0C324A;">Datos del cliente</div>
-                    <div style="font-size: 12px; line-height: 1.5; color: #1a2430;">
-                        <strong>{{ $customer->name }}</strong><br>
-                        @if(!empty(optional($customer->company)->identification_number))
-                            {{ $customer->company->identification_number }}@if(!empty($request->customer['dv']))-{{ $request->customer['dv'] }}@endif<br>
+                    <div style="font-size: 13px; font-weight: bold; margin-bottom: 4px; color: #0C324A;">Datos del cliente</div>
+                    <div style="font-size: 11px; line-height: 1.5; color: #1a2430;">
+                        <strong>{{ optional($customer)->name }}</strong><br>
+                        @if(!empty($t14cliNit))
+                            {{ $t14cliNit }}@if(!empty($t14cliDv))-{{ $t14cliDv }}@endif<br>
                         @endif
-                        @if(!empty($request->customer['address']))
-                            {{ $request->customer['address'] }}<br>
+                        @if(!empty($t14cliDir))
+                            {{ $t14cliDir }}<br>
                         @endif
-                        @if(optional(optional($customer->company)->municipality)->name)
-                            {{ $customer->company->municipality->name }}<br>
+                        @if(!empty($t14cliCiudad))
+                            {{ $t14cliCiudad }}<br>
                         @endif
-                        @if(!empty($request->customer['phone']))
-                            {{ $request->customer['phone'] }}<br>
+                        @if(!empty($t14cliTel))
+                            {{ $t14cliTel }}<br>
                         @endif
-                        @if(!empty($request->customer['email']))
-                            {{ $request->customer['email'] }}
+                        @if(!empty($t14cliMail))
+                            {{ $t14cliMail }}
                         @endif
                     </div>
                 </td>
                 <td style="width: 50%; vertical-align: top; padding-left: 14px;">
-                    <div style="font-size: 14px; font-weight: bold; margin-bottom: 5px; color: #0C324A;">Datos del emisor</div>
-                    <div style="font-size: 12px; line-height: 1.5; color: #1a2430;">
+                    <div style="font-size: 13px; font-weight: bold; margin-bottom: 4px; color: #0C324A;">Datos del emisor</div>
+                    <div style="font-size: 11px; line-height: 1.5; color: #1a2430;">
                         <strong>{{ $user->name }}</strong><br>
                         NIT {{ $company->identification_number }}-{{ $company->dv }}<br>
-                        {{ $company->address }}<br>
+                        {{ $request->establishment_address ?? $company->address }}<br>
                         @if(optional($company->municipality)->name)
                             {{ $company->municipality->name }}<br>
                         @endif
-                        @if(!empty($company->phone))
-                            {{ $company->phone }}<br>
+                        @if(!empty($request->establishment_phone ?? $company->phone))
+                            {{ $request->establishment_phone ?? $company->phone }}<br>
                         @endif
-                        @if(!empty($user->email))
-                            {{ $user->email }}<br>
+                        @if(!empty($request->establishment_email ?? $user->email))
+                            {{ $request->establishment_email ?? $user->email }}<br>
                         @endif
                         @include('pdfs.invoice._datos')
                     </div>
@@ -63,13 +87,13 @@
             </tr>
         </table>
 
-        <table width="100%" cellpadding="8" cellspacing="0" style="border-collapse: collapse; font-size: 11px;">
+        <table width="100%" cellpadding="7" cellspacing="0" style="border-collapse: collapse; font-size: 11px;">
             <thead>
                 <tr>
-                    <td style="background-color: #26323E; color: #ffffff; font-weight: bold; font-size: 11px;">PRODUCTO/SERVICIO</td>
-                    <td style="background-color: #26323E; color: #ffffff; font-weight: bold; font-size: 11px; text-align: right; width: 18%;">PRECIO</td>
-                    <td style="background-color: #26323E; color: #ffffff; font-weight: bold; font-size: 11px; text-align: center; width: 14%;">UNIDAD</td>
-                    <td style="background-color: #26323E; color: #ffffff; font-weight: bold; font-size: 11px; text-align: right; width: 18%;">TOTAL</td>
+                    <td style="background-color: #26323E; color: #ffffff; font-weight: bold; font-size: 10px;">PRODUCTO/SERVICIO</td>
+                    <td style="background-color: #26323E; color: #ffffff; font-weight: bold; font-size: 10px; text-align: right; width: 18%;">PRECIO</td>
+                    <td style="background-color: #26323E; color: #ffffff; font-weight: bold; font-size: 10px; text-align: center; width: 14%;">UNIDAD</td>
+                    <td style="background-color: #26323E; color: #ffffff; font-weight: bold; font-size: 10px; text-align: right; width: 18%;">TOTAL</td>
                 </tr>
             </thead>
             <tbody>
@@ -97,9 +121,9 @@
         <table width="100%" cellpadding="0" cellspacing="0" style="margin-top: 7mm;">
             <tr>
                 <td style="width: 38%; vertical-align: top; padding-right: 12px;">
-                    <div style="font-size: 14px; font-weight: bold; margin-bottom: 5px; color: #0C324A;">Método de pago</div>
+                    <div style="font-size: 13px; font-weight: bold; margin-bottom: 4px; color: #0C324A;">Método de pago</div>
                     @if($t14pf)
-                        <div style="font-size: 12px; line-height: 1.5;">
+                        <div style="font-size: 11px; line-height: 1.5;">
                             <strong>{{ $t14pf['name'] ?? '' }}</strong>
                             @if(!empty($t14pf['nameMethod']))
                                 <br>{{ $t14pf['nameMethod'] }}
@@ -109,9 +133,15 @@
                             @endif
                         </div>
                     @endif
+                    <div style="font-size: 11px; line-height: 1.5; margin-top: 4px;">
+                        Moneda: {{ $t14moneda }}
+                        @if(!empty($t14vendedor))
+                            <br>Atendido por: {{ $t14vendedor }}
+                        @endif
+                    </div>
                     @if($t14notas !== '')
-                        <div style="font-size: 14px; font-weight: bold; margin: 10px 0 5px 0; color: #0C324A;">Términos y condiciones</div>
-                        <div style="font-size: 10px; line-height: 1.45; color: #1a2430;">{{ $t14notas }}</div>
+                        <div style="font-size: 13px; font-weight: bold; margin: 10px 0 4px 0; color: #0C324A;">Observaciones</div>
+                        <div style="font-size: 10px; line-height: 1.4; color: #1a2430;">{{ $t14notas }}</div>
                     @endif
                     @if(!empty($request->foot_note))
                         <div style="font-size: 9px; margin-top: 6px; color: #5c6570;">{{ $request->foot_note }}</div>
@@ -120,11 +150,10 @@
                 <td style="width: 24%; vertical-align: top; text-align: center; padding: 0 8px;">
                     @if(!empty($imageQr))
                         <img src="{{ $imageQr }}" alt="QR" style="width: 118px; height: 118px; border: 1px solid #c5d0da; padding: 5px; background: #ffffff;">
-                        <div style="font-size: 9px; color: #3a4654; margin-top: 4px;">Código QR DIAN</div>
                     @endif
                 </td>
                 <td style="width: 38%; vertical-align: top;">
-                    <table width="100%" cellpadding="4" cellspacing="0" style="font-size: 12px;">
+                    <table width="100%" cellpadding="4" cellspacing="0" style="font-size: 11px;">
                         <tr>
                             <td style="font-weight: bold;">SUBTOTAL</td>
                             <td style="text-align: right;">{{ $t14m($t14subtotal) }}</td>
@@ -142,8 +171,8 @@
                             </tr>
                         @endif
                         <tr>
-                            <td style="font-weight: bold; border-bottom: 1.5px solid #0C324A; padding-bottom: 7px;">IMPUESTOS</td>
-                            <td style="text-align: right; border-bottom: 1.5px solid #0C324A; padding-bottom: 7px;">{{ $t14m($t14impuestos) }}</td>
+                            <td style="font-weight: bold; border-bottom: 1.5px solid #0C324A; padding-bottom: 6px;">IMPUESTOS</td>
+                            <td style="text-align: right; border-bottom: 1.5px solid #0C324A; padding-bottom: 6px;">{{ $t14m($t14impuestos) }}</td>
                         </tr>
                         @if($t14ret > 0)
                             <tr>
@@ -152,20 +181,40 @@
                             </tr>
                         @endif
                         <tr>
-                            <td style="font-size: 15px; font-weight: bold; color: #0C324A; padding-top: 8px;">TOTAL</td>
-                            <td style="font-size: 15px; font-weight: bold; color: #0C324A; text-align: right; padding-top: 8px;">{{ $t14m($t14total) }}</td>
+                            <td style="font-size: 14px; font-weight: bold; color: #0C324A; padding-top: 6px;">TOTAL</td>
+                            <td style="font-size: 14px; font-weight: bold; color: #0C324A; text-align: right; padding-top: 6px;">{{ $t14m($t14total) }}</td>
                         </tr>
                     </table>
                     @if(!empty($firma_facturacion))
                         <div style="text-align: right; margin-top: 10px;">
-                            <img src="{{ $firma_facturacion }}" alt="firma" style="max-width: 160px; max-height: 60px;">
-                            <div style="font-size: 10px;">{{ $user->name }}</div>
+                            <img src="{{ $firma_facturacion }}" alt="firma" style="max-width: 150px; max-height: 55px;">
+                            <div style="font-size: 9px;">{{ $user->name }}</div>
                         </div>
                     @endif
                 </td>
             </tr>
         </table>
 
-        @include('pdfs.invoice._letras')
+        @inject('VariosGrafica', 'App\Custom\NumberSpellOut')
+        @php
+            $t14montoLetras = (float) $t14total;
+            if (isset($request->previous_balance)) {
+                $t14montoLetras += (float) $request->previous_balance;
+            }
+            if (isset($TotalRetenciones)) {
+                $t14montoLetras -= (float) $TotalRetenciones;
+            } elseif ($t14ret > 0) {
+                $t14montoLetras -= $t14ret;
+            }
+        @endphp
+        <p style="font-size: 10px; margin: 8px 0 2px 0;">
+            <strong>SON</strong>: {{ $VariosGrafica->convertir(round($t14montoLetras, 2), $request->idcurrency ?? null) }} M/CTE.
+        </p>
+
+        <div style="font-size: 8px; color: #5c6570; margin-top: 4px; line-height: 1.35;">
+            Proveedor tecnológico / software: {{ $t14softNombre }}
+            @if(!empty($t14soft['nit'])) · Nit {{ $t14soft['nit'] }}@endif
+            @if(!empty($t14soft['software_name'])) · {{ $t14soft['software_name'] }}@endif
+        </div>
     </div>
 </body>
