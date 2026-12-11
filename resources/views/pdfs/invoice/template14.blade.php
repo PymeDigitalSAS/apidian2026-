@@ -3,6 +3,9 @@
         return '$'.number_format((float) $v, 2, ',', '.');
     };
     $t14pf = isset($paymentForm) ? collect($paymentForm)->first() : null;
+    $t14pfName = data_get($t14pf, 'name');
+    $t14pfMethod = data_get($t14pf, 'nameMethod');
+    $t14pfVence = data_get($t14pf, 'payment_due_date');
     $t14taxes = collect($request->tax_totals ?? []);
     $t14impuestos = (float) $t14taxes->sum('tax_amount');
     $t14ret = isset($withHoldingTaxTotal) ? (float) collect($withHoldingTaxTotal)->sum('tax_amount') : 0;
@@ -32,10 +35,9 @@
     }
 
     $t14soft = $request->software_manufacturer ?? [];
-    $t14softNombre = $t14soft['business_name'] ?? ($t14soft['name'] ?? 'PYMEDIGITAL S.A.S');
-    if ($t14softNombre === '') {
-        $t14softNombre = 'PYMEDIGITAL S.A.S';
-    }
+    $t14softNombre = data_get($t14soft, 'business_name') ?: (data_get($t14soft, 'name') ?: 'PYMEDIGITAL S.A.S');
+    $t14softNit = data_get($t14soft, 'nit');
+    $t14softApp = data_get($t14soft, 'software_name');
 @endphp
 <body>
     <div style="padding: 5mm 12mm 2mm 12mm; font-size: 11px; color: #1d2430;">
@@ -50,7 +52,7 @@
                     <div style="font-size: 11px; line-height: 1.5; color: #1a2430;">
                         <strong>{{ optional($customer)->name }}</strong><br>
                         @if(!empty($t14cliNit))
-                            {{ $t14cliNit }}@if(!empty($t14cliDv))-{{ $t14cliDv }}@endif<br>
+                            {{ $t14cliNit }}{{ !empty($t14cliDv) ? '-'.$t14cliDv : '' }}<br>
                         @endif
                         @if(!empty($t14cliDir))
                             {{ $t14cliDir }}<br>
@@ -75,11 +77,15 @@
                         @if(optional($company->municipality)->name)
                             {{ $company->municipality->name }}<br>
                         @endif
-                        @if(!empty($request->establishment_phone ?? $company->phone))
-                            {{ $request->establishment_phone ?? $company->phone }}<br>
+                        @php
+                            $t14emiTel = $request->establishment_phone ?? $company->phone;
+                            $t14emiMail = $request->establishment_email ?? $user->email;
+                        @endphp
+                        @if(!empty($t14emiTel))
+                            {{ $t14emiTel }}<br>
                         @endif
-                        @if(!empty($request->establishment_email ?? $user->email))
-                            {{ $request->establishment_email ?? $user->email }}<br>
+                        @if(!empty($t14emiMail))
+                            {{ $t14emiMail }}<br>
                         @endif
                         @include('pdfs.invoice._datos')
                     </div>
@@ -124,12 +130,12 @@
                     <div style="font-size: 13px; font-weight: bold; margin-bottom: 4px; color: #0C324A;">Método de pago</div>
                     @if($t14pf)
                         <div style="font-size: 11px; line-height: 1.5;">
-                            <strong>{{ $t14pf['name'] ?? '' }}</strong>
-                            @if(!empty($t14pf['nameMethod']))
-                                <br>{{ $t14pf['nameMethod'] }}
+                            <strong>{{ $t14pfName }}</strong>
+                            @if(!empty($t14pfMethod))
+                                <br>{{ $t14pfMethod }}
                             @endif
-                            @if(!empty($t14pf['payment_due_date']))
-                                <br>Vence: {{ $t14pf['payment_due_date'] }}
+                            @if(!empty($t14pfVence))
+                                <br>Vence: {{ $t14pfVence }}
                             @endif
                         </div>
                     @endif
@@ -213,8 +219,12 @@
 
         <div style="font-size: 8px; color: #5c6570; margin-top: 4px; line-height: 1.35;">
             Proveedor tecnológico / software: {{ $t14softNombre }}
-            @if(!empty($t14soft['nit'])) · Nit {{ $t14soft['nit'] }}@endif
-            @if(!empty($t14soft['software_name'])) · {{ $t14soft['software_name'] }}@endif
+            @if(!empty($t14softNit))
+                · Nit {{ $t14softNit }}
+            @endif
+            @if(!empty($t14softApp))
+                · {{ $t14softApp }}
+            @endif
         </div>
     </div>
 </body>

@@ -11,10 +11,7 @@
         $t14fechaEmision = trim(($date ?? '').' '.($time ?? ''));
     }
 
-    $t14vence = null;
-    if (!empty($paymentForm)) {
-        $t14vence = collect($paymentForm)->first()['payment_due_date'] ?? null;
-    }
+    $t14vence = data_get(collect($paymentForm ?? [])->first(), 'payment_due_date');
 
     $t14dir = $request->establishment_address ?? $company->address;
     $t14tel = $request->establishment_phone ?? $company->phone;
@@ -32,7 +29,7 @@
                         @endif
                         <div style="font-size: 18px; font-weight: bold; color: #1a2430; margin-top: 5px; line-height: 1.2;">{{ mb_strtoupper($user->name ?? '') }}</div>
                         <div style="font-size: 11px; color: #1a2430; margin-top: 3px; line-height: 1.4;">
-                            NIT {{ $company->identification_number }}@if(!empty($company->dv))-{{ $company->dv }}@endif
+                            NIT {{ $company->identification_number }}{{ !empty($company->dv) ? '-'.$company->dv : '' }}
                             @if(!empty(optional($company->type_regime)->name))
                                 · {{ mb_strtoupper($company->type_regime->name) }}
                             @endif
@@ -53,8 +50,7 @@
                             @endif
                         </div>
                         <div style="font-size: 9px; color: #3a4654; margin-top: 2px; line-height: 1.4;">
-                            Aut. DIAN {{ $resolution->resolution }}
-                            @if(!empty($resolution->resolution_date)) de {{ $resolution->resolution_date }}@endif
+                            Aut. DIAN {{ $resolution->resolution }}{{ !empty($resolution->resolution_date) ? ' de '.$resolution->resolution_date : '' }}
                             · Prefijo {{ $resolution->prefix }}
                             · Rango {{ $resolution->from }} al {{ $resolution->to }}
                             @if(!empty($resolution->date_from) || !empty($resolution->date_to))
@@ -64,7 +60,7 @@
                                 · Act. econ. {{ $request->actividadeconomica }}
                             @endif
                             @if(!empty($request->tarifaica) && $request->tarifaica != '100')
-                                · ICA {{ $request->tarifaica }}@if(is_numeric($request->tarifaica))*1000@endif
+                                · ICA {{ $request->tarifaica }}{{ is_numeric($request->tarifaica) ? '*1000' : '' }}
                             @endif
                         </div>
                     </td>
