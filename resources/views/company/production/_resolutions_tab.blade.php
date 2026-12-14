@@ -179,7 +179,7 @@
                         <div class="col-md-6">
                             <div class="form-group">
                                 <label>Prefijo</label>
-                                <input type="text" class="form-control" name="prefix" maxlength="4">
+                                <input type="text" class="form-control" name="prefix" maxlength="10">
                                 <div class="invalid-feedback"></div>
                             </div>
                         </div>

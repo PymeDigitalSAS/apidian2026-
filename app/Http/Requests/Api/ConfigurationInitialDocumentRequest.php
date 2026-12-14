@@ -26,7 +26,7 @@ class ConfigurationInitialDocumentRequest extends FormRequest
         return [
             'identification_number' => 'required|numeric|digits_between:1,15',
             'type_document_id' => 'required|exists:type_documents,id',
-            'prefix' => 'nullable|string|max:4',
+            'prefix' => 'nullable|string|max:10',
             'number' => 'required|integer',
         ];
     }

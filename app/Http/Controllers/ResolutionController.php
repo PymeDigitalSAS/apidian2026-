@@ -48,7 +48,7 @@ class ResolutionController extends Controller
             // por eso la resolución "no se registraba".
             $rules = [
                 'type_document_id' => 'required|exists:type_documents,id',
-                'prefix' => 'required|string|max:4',
+                'prefix' => 'required|string|max:10',
                 'resolution' => 'required|string|max:255',
                 'from' => 'required|integer|min:0',
                 'to' => 'required|integer|min:0|gte:from',
@@ -62,7 +62,7 @@ class ResolutionController extends Controller
                 'type_document_id.required' => 'El tipo de documento es obligatorio.',
                 'type_document_id.exists' => 'El tipo de documento seleccionado no es válido.',
                 'prefix.required' => 'El prefijo es obligatorio.',
-                'prefix.max' => 'El prefijo no puede tener más de 4 caracteres.',
+                'prefix.max' => 'El prefijo no puede tener más de 10 caracteres.',
                 'resolution.required' => 'El número de resolución es obligatorio.',
                 'from.required' => 'El rango inicial es obligatorio.',
                 'from.integer' => 'El rango inicial debe ser un número entero.',

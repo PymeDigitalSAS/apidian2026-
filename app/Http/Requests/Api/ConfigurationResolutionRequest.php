@@ -26,7 +26,7 @@ class ConfigurationResolutionRequest extends FormRequest
         return [
             'delete_all_type_resolutions' => 'nullable|boolean',
             'type_document_id' => 'required|exists:type_documents,id',
-            'prefix' => 'nullable|string|max:4',
+            'prefix' => 'nullable|string|max:10',
             'resolution' => 'nullable|required_if:type_document_id,=,1|string',
             'resolution_date' => 'nullable|required_if:type_document_id,=,1|date_format:Y-m-d',
             'technical_key' => 'nullable|required_if:type_document_id,=,1|string',
