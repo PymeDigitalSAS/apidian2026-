@@ -54,6 +54,11 @@
         <a href="{{ route('home') }}" class="btn btn-secondary btn-sm">
             <i class="fas fa-arrow-left me-2"></i> Volver
         </a>
+        <button type="button" class="btn btn-outline-primary btn-sm ml-2 js-consultar-dian"
+            data-company="{{ $company->identification_number }}"
+            data-type="invoice">
+            <i class="fas fa-cloud-download-alt"></i> Consultar DIAN
+        </button>
         <button class="btn btn-primary btn-sm text-white ml-2" data-toggle="modal" data-target="#newResolutionModal">
             <i class="fas fa-plus"></i> Nueva resolución
         </button>
@@ -387,6 +392,7 @@
     </div>
 </div>
 
+@include('company._dian_resolutions_modal')
 @endsection
 
 @push('scripts')

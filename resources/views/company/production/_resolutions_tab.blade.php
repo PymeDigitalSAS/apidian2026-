@@ -32,11 +32,20 @@
                 <div class="d-flex justify-content-between align-items-center mb-2">
                     <h5 class="m-0">Resoluciones en {{ $info['label'] }}</h5>
                     @if ($info['env_id'] === $companyEnvId)
-                        <button type="button" class="btn btn-primary btn-sm"
-                            data-bs-toggle="modal"
-                            data-bs-target="#newResolutionModal_{{ $type }}">
-                            <i class="fas fa-plus"></i> Nueva resolución
-                        </button>
+                        <div class="d-flex align-items-center">
+                            @if (in_array($type, ['invoice', 'pos', 'support'], true))
+                                <button type="button" class="btn btn-outline-primary btn-sm mr-2 js-consultar-dian"
+                                    data-company="{{ $company->identification_number }}"
+                                    data-type="{{ $type }}">
+                                    <i class="fas fa-cloud-download-alt"></i> Consultar DIAN
+                                </button>
+                            @endif
+                            <button type="button" class="btn btn-primary btn-sm"
+                                data-bs-toggle="modal"
+                                data-bs-target="#newResolutionModal_{{ $type }}">
+                                <i class="fas fa-plus"></i> Nueva resolución
+                            </button>
+                        </div>
                     @else
                         <small class="text-muted">
                             <i class="fas fa-info-circle"></i>

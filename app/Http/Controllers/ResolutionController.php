@@ -9,6 +9,7 @@ use App\Document;
 use App\User;
 use App\TypeDocument;
 use Exception;
+use App\Services\DianResolutionSyncService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -333,6 +334,53 @@ class ResolutionController extends Controller
         }
 
         return redirect()->back()->with('success', 'Resolución eliminada.');
+    }
+
+    public function consultDian(Request $request, $companyNumber, DianResolutionSyncService $sync)
+    {
+        $company = Company::where('identification_number', $companyNumber)->first();
+        if (!$company) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Compañía no encontrada.',
+                'items' => [],
+            ], 404);
+        }
+
+        $type = $request->input('type', 'invoice');
+        if (!in_array($type, ['invoice', 'pos', 'support'], true)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Este tipo de documento no se consulta en la DIAN.',
+                'items' => [],
+            ], 422);
+        }
+
+        $result = $sync->consult($company, $type);
+
+        return response()->json($result, $result['success'] ? 200 : 422);
+    }
+
+    public function importDian(Request $request, $companyNumber, DianResolutionSyncService $sync)
+    {
+        $company = Company::where('identification_number', $companyNumber)->first();
+        if (!$company) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Compañía no encontrada.',
+            ], 404);
+        }
+
+        $data = $request->validate([
+            'type' => 'required|in:invoice,pos,support',
+            'items' => 'nullable|array',
+            'items.*.prefix' => 'required_with:items|string|max:10',
+            'items.*.resolution' => 'required_with:items|string|max:255',
+        ]);
+
+        $result = $sync->import($company, $data['type'], $data['items'] ?? []);
+
+        return response()->json($result, $result['success'] ? 200 : 422);
     }
 
     public function create(Request $request, $companyNumber)

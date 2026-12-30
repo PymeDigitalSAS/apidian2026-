@@ -868,4 +868,5 @@ document.addEventListener('DOMContentLoaded', function() {
 @include('company.modals', [
     'resolution_credit_notes' => $invoiceData['resolution_credit_notes'] ?? collect()
 ])
+@include('company._dian_resolutions_modal')
 @endsection

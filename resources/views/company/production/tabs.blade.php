@@ -64,6 +64,7 @@
         @endif
     </div>
 </div>
+@include('company._dian_resolutions_modal')
 @endsection
 
 @push('styles')
